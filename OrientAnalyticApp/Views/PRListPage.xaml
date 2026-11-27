@@ -1,0 +1,500 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:OrientAnalyticApp.ViewModels"
+             xmlns:models="clr-namespace:OrientAnalyticApp.Models"
+             x:Class="OrientAnalyticApp.Views.PRListPage"
+             x:DataType="vm:PRListViewModel"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#9C1D1F">
+
+    <ContentPage.Resources>
+
+        <!-- 1. LAZY DETAILS MODAL TEMPLATE (Inflated only when "Details" is tapped) -->
+        <ControlTemplate x:Key="DetailsModalTemplate">
+            <Grid BackgroundColor="#88000000"
+                  Padding="16"
+                  BindingContext="{Binding Source={RelativeSource TemplatedParent}, Path=BindingContext}"
+                  x:DataType="vm:PRListViewModel">
+
+                <BoxView Color="Transparent">
+                    <BoxView.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding CloseModalCommand}" />
+                    </BoxView.GestureRecognizers>
+                </BoxView>
+
+                <Border VerticalOptions="Center"
+                        HorizontalOptions="Fill"
+                        MaximumWidthRequest="460"
+                        BackgroundColor="{StaticResource White}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 24"
+                        Padding="20">
+
+                    <ScrollView MaximumHeightRequest="560" VerticalScrollBarVisibility="Never">
+                        <VerticalStackLayout Spacing="12">
+
+                            <!-- Modal Header -->
+                            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                    <HorizontalStackLayout Spacing="10">
+                                        <Label Text="{Binding SelectedRequisition.PrNumber}"
+                                               FontSize="13"
+                                               FontAttributes="Bold"
+                                               TextColor="{StaticResource Primary}" />
+                                        <Label Text="{Binding SelectedRequisition.Status}"
+                                               FontSize="12"
+                                               FontAttributes="Bold"
+                                               TextColor="{Binding SelectedRequisition.StatusTextColor}" />
+                                    </HorizontalStackLayout>
+                                    <Label Text="{Binding SelectedRequisition.Title}"
+                                           FontSize="16"
+                                           FontAttributes="Bold"
+                                           TextColor="#1A1D26" />
+                                </VerticalStackLayout>
+
+                                <Label Grid.Column="1"
+                                       Text="✕"
+                                       FontSize="18"
+                                       FontAttributes="Bold"
+                                       TextColor="#5E667A"
+                                       Padding="8,4"
+                                       VerticalOptions="Start">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding CloseModalCommand}" />
+                                    </Label.GestureRecognizers>
+                                </Label>
+                            </Grid>
+
+                            <BoxView HeightRequest="1" Color="#E6EAF2" />
+
+                            <!-- Metadata Grid -->
+                            <Grid ColumnDefinitions="*, *"
+                                  RowDefinitions="Auto, Auto, Auto"
+                                  ColumnSpacing="12"
+                                  RowSpacing="10">
+
+                                <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
+                                    <Label Text="REQUESTED BY" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.RequestedBy}" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" />
+                                </VerticalStackLayout>
+
+                                <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="2">
+                                    <Label Text="DEPARTMENT" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.Department}" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" />
+                                </VerticalStackLayout>
+
+                                <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="2">
+                                    <Label Text="DATE" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.Date}" FontSize="13" TextColor="#1A1D26" />
+                                </VerticalStackLayout>
+
+                                <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                                    <Label Text="COST CENTER" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.CostCenter}" FontSize="13" TextColor="#1A1D26" />
+                                </VerticalStackLayout>
+
+                                <VerticalStackLayout Grid.Row="2" Grid.Column="0" Spacing="2">
+                                    <Label Text="SUPPLIER" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.Supplier}" FontSize="13" TextColor="#1A1D26" />
+                                </VerticalStackLayout>
+
+                                <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="2">
+                                    <Label Text="ESTIMATED AMOUNT" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.EstimatedAmount}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <!-- Line Items Box -->
+                            <Border Padding="12"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 12">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="REQUISITION ITEMS" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                    <Label Text="{Binding SelectedRequisition.ItemsSummary}" FontSize="12" TextColor="#1A1D26" LineHeight="1.3" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Remarks -->
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="REMARKS" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
+                                <Label Text="{Binding SelectedRequisition.Remarks}" FontSize="12" TextColor="#5E667A" />
+                            </VerticalStackLayout>
+
+                            <BoxView HeightRequest="1" Color="#E6EAF2" />
+
+                            <!-- Action Buttons -->
+                            <VerticalStackLayout Spacing="10">
+                                <Button Text="OPEN PDF"
+                                        Command="{Binding OpenPdfCommand}"
+                                        BackgroundColor="#F3F4F6"
+                                        TextColor="#1A1D26"
+                                        BorderColor="#D1D5DB"
+                                        BorderWidth="1"
+                                        FontAttributes="Bold"
+                                        FontSize="13"
+                                        HeightRequest="44"
+                                        CornerRadius="12" />
+
+                                <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
+                                    <Button Grid.Column="0"
+                                            Text="REJECT"
+                                            Command="{Binding RejectCommand}"
+                                            BackgroundColor="#DC2626"
+                                            TextColor="{StaticResource White}"
+                                            FontAttributes="Bold"
+                                            FontSize="13"
+                                            HeightRequest="46"
+                                            CornerRadius="12" />
+
+                                    <Button Grid.Column="1"
+                                            Text="APPROVED"
+                                            Command="{Binding ApproveCommand}"
+                                            BackgroundColor="#16A34A"
+                                            TextColor="{StaticResource White}"
+                                            FontAttributes="Bold"
+                                            FontSize="13"
+                                            HeightRequest="46"
+                                            CornerRadius="12" />
+                                </Grid>
+                            </VerticalStackLayout>
+
+                        </VerticalStackLayout>
+                    </ScrollView>
+                </Border>
+            </Grid>
+        </ControlTemplate>
+
+        <!-- 2. LAZY IN-APP PDF DOCUMENT PREVIEW TEMPLATE (Zero files saved to disk) -->
+        <ControlTemplate x:Key="DocumentPreviewTemplate">
+            <Grid BackgroundColor="#CC000000"
+                  Padding="14,24"
+                  BindingContext="{Binding Source={RelativeSource TemplatedParent}, Path=BindingContext}"
+                  x:DataType="vm:PRListViewModel">
+
+                <Border VerticalOptions="Fill"
+                        HorizontalOptions="Fill"
+                        MaximumWidthRequest="520"
+                        BackgroundColor="{StaticResource White}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16"
+                        Padding="0">
+
+                    <Grid RowDefinitions="Auto, *, Auto">
+
+                        <!-- Top Crimson Document Header -->
+                        <Grid Grid.Row="0"
+                              BackgroundColor="#9C1D1F"
+                              Padding="16,14"
+                              ColumnDefinitions="*, Auto">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="ORIENT ENERGY SYSTEMS"
+                                       FontSize="12"
+                                       FontAttributes="Bold"
+                                       CharacterSpacing="1"
+                                       TextColor="{StaticResource White}" />
+                                <Label Text="PURCHASE REQUISITION DOCUMENT"
+                                       FontSize="10"
+                                       TextColor="#F8D7D8" />
+                            </VerticalStackLayout>
+
+                            <Label Grid.Column="1"
+                                   Text="✕ Close"
+                                   FontSize="13"
+                                   FontAttributes="Bold"
+                                   TextColor="{StaticResource White}"
+                                   VerticalOptions="Center"
+                                   Padding="8,4">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding CloseDocumentPreviewCommand}" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+
+                        <!-- A4 Paper-Style Formatted Body -->
+                        <ScrollView Grid.Row="1" Padding="18,16">
+                            <VerticalStackLayout Spacing="14">
+
+                                <Grid ColumnDefinitions="*, Auto">
+                                    <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                        <Label Text="{Binding SelectedRequisition.PrNumber}"
+                                               FontSize="16"
+                                               FontAttributes="Bold"
+                                               TextColor="#9C1D1F" />
+                                        <Label Text="{Binding SelectedRequisition.Title}"
+                                               FontSize="15"
+                                               FontAttributes="Bold"
+                                               TextColor="#1A1D26" />
+                                    </VerticalStackLayout>
+                                    <Border Grid.Column="1"
+                                            Padding="10,4"
+                                            Stroke="#E6EAF2"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 6"
+                                            BackgroundColor="#F6F8FC"
+                                            VerticalOptions="Start">
+                                        <Label Text="{Binding SelectedRequisition.Status}"
+                                               FontSize="11"
+                                               FontAttributes="Bold"
+                                               TextColor="{Binding SelectedRequisition.StatusTextColor}" />
+                                    </Border>
+                                </Grid>
+
+                                <BoxView HeightRequest="1.5" Color="#9C1D1F" />
+
+                                <!-- Formal Key-Value Table -->
+                                <Border Stroke="#D1D5DB" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="12">
+                                    <Grid ColumnDefinitions="130, *"
+                                          RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto"
+                                          RowSpacing="8"
+                                          ColumnSpacing="8">
+
+                                        <Label Grid.Row="0" Grid.Column="0" Text="Requested By:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
+                                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding SelectedRequisition.RequestedBy}" FontSize="12" TextColor="#111827" />
+
+                                        <Label Grid.Row="1" Grid.Column="0" Text="Department:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
+                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding SelectedRequisition.Department}" FontSize="12" TextColor="#111827" />
+
+                                        <Label Grid.Row="2" Grid.Column="0" Text="Date:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
+                                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding SelectedRequisition.Date}" FontSize="12" TextColor="#111827" />
+
+                                        <Label Grid.Row="3" Grid.Column="0" Text="Cost Center:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
+                                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding SelectedRequisition.CostCenter}" FontSize="12" TextColor="#111827" />
+
+                                        <Label Grid.Row="4" Grid.Column="0" Text="Supplier:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
+                                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding SelectedRequisition.Supplier}" FontSize="12" TextColor="#111827" />
+
+                                        <Label Grid.Row="5" Grid.Column="0" Text="Total Amount:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
+                                        <Label Grid.Row="5" Grid.Column="1" Text="{Binding SelectedRequisition.EstimatedAmount}" FontSize="13" FontAttributes="Bold" TextColor="#9C1D1F" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Items Section -->
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="LINE ITEMS DESCRIPTION" FontSize="11" FontAttributes="Bold" TextColor="#4B5563" />
+                                    <Border Stroke="#D1D5DB" StrokeThickness="1" BackgroundColor="#F9FAFB" StrokeShape="RoundRectangle 8" Padding="12">
+                                        <Label Text="{Binding SelectedRequisition.ItemsSummary}" FontSize="12" TextColor="#111827" LineHeight="1.35" />
+                                    </Border>
+                                </VerticalStackLayout>
+
+                                <!-- Remarks Section -->
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="REMARKS / JUSTIFICATION" FontSize="11" FontAttributes="Bold" TextColor="#4B5563" />
+                                    <Label Text="{Binding SelectedRequisition.Remarks}" FontSize="12" TextColor="#374151" />
+                                </VerticalStackLayout>
+
+                            </VerticalStackLayout>
+                        </ScrollView>
+
+                        <!-- Bottom Bar: Back + Native Android Print/PDF Preview -->
+                        <Grid Grid.Row="2" Padding="16,12" BackgroundColor="#F6F8FC" ColumnDefinitions="*, *" ColumnSpacing="10">
+                            <Button Grid.Column="0"
+                                    Text="BACK TO DETAILS"
+                                    Command="{Binding CloseDocumentPreviewCommand}"
+                                    BackgroundColor="#E5E7EB"
+                                    TextColor="#1F2937"
+                                    FontAttributes="Bold"
+                                    FontSize="12"
+                                    HeightRequest="42"
+                                    CornerRadius="10" />
+
+                            <Button Grid.Column="1"
+                                    Text="PRINT / SAVE PDF"
+                                    Clicked="OnPrintDocumentClicked"
+                                    BackgroundColor="#9C1D1F"
+                                    TextColor="{StaticResource White}"
+                                    FontAttributes="Bold"
+                                    FontSize="12"
+                                    HeightRequest="42"
+                                    CornerRadius="10" />
+                        </Grid>
+
+                    </Grid>
+                </Border>
+            </Grid>
+        </ControlTemplate>
+
+    </ContentPage.Resources>
+
+    <Grid>
+        <!-- MAIN SCREEN CONTENT -->
+        <Grid RowDefinitions="Auto, *">
+
+            <!-- 1. Crimson Header with Back Button -->
+            <Grid Grid.Row="0"
+                  Padding="18,18,18,22"
+                  ColumnDefinitions="Auto, *, Auto"
+                  ColumnSpacing="12">
+
+                <Border Grid.Column="0"
+                        Padding="12,8"
+                        Stroke="#55FFFFFF"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 12"
+                        BackgroundColor="#24000000"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding GoBackCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="← Back"
+                           FontSize="13"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource White}"
+                           VerticalOptions="Center" />
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1"
+                                     VerticalOptions="Center"
+                                     Spacing="1">
+                    <Label Text="Purchase Requisitions"
+                           FontSize="18"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource White}"
+                           LineBreakMode="TailTruncation" />
+                    <Label Text="PR Approval Queue"
+                           FontSize="11"
+                           TextColor="#F8D7D8" />
+                </VerticalStackLayout>
+
+                <Border Grid.Column="2"
+                        Padding="10,6"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 12"
+                        BackgroundColor="{StaticResource White}"
+                        VerticalOptions="Center">
+                    <Label Text="{Binding TotalCount, StringFormat='{0} PRs'}"
+                           FontSize="11"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource Primary}" />
+                </Border>
+            </Grid>
+
+            <!-- 2. Curved White Bottom Sheet (Virtualized CollectionView for 100+ API Rows) -->
+            <Border Grid.Row="1"
+                    BackgroundColor="{StaticResource White}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 30,30,0,0"
+                    Padding="14,18,14,0">
+
+                <Grid RowDefinitions="Auto, *">
+                    <Label Grid.Row="0"
+                           Text="REQUISITION LIST"
+                           FontSize="11"
+                           FontAttributes="Bold"
+                           CharacterSpacing="1.2"
+                           TextColor="#6B7280"
+                           Margin="6,0,6,10" />
+
+                    <CollectionView Grid.Row="1"
+                                    ItemsSource="{Binding Requisitions}"
+                                    ItemSizingStrategy="MeasureFirstItem"
+                                    SelectionMode="None">
+
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                        </CollectionView.ItemsLayout>
+
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="models:PurchaseRequisition">
+                                <Border Padding="14,12"
+                                        BackgroundColor="#F6F8FC"
+                                        Stroke="#E6EAF2"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 16">
+
+                                    <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+
+                                        <VerticalStackLayout Grid.Column="0"
+                                                             Spacing="4"
+                                                             VerticalOptions="Center">
+
+                                            <HorizontalStackLayout Spacing="10">
+                                                <Label Text="{Binding PrNumber}"
+                                                       FontSize="12"
+                                                       FontAttributes="Bold"
+                                                       TextColor="{StaticResource Primary}" />
+                                                <Label Text="{Binding Status}"
+                                                       FontSize="11"
+                                                       FontAttributes="Bold"
+                                                       TextColor="{Binding StatusTextColor}" />
+                                            </HorizontalStackLayout>
+
+                                            <Label Text="{Binding Title}"
+                                                   FontSize="14"
+                                                   FontAttributes="Bold"
+                                                   TextColor="#1A1D26"
+                                                   MaxLines="2"
+                                                   LineBreakMode="TailTruncation" />
+
+                                            <Label Text="{Binding RequesterDeptLine}"
+                                                   FontSize="12"
+                                                   TextColor="#5E667A"
+                                                   MaxLines="1"
+                                                   LineBreakMode="TailTruncation" />
+
+                                            <Label Text="{Binding AmountDateLine}"
+                                                   FontSize="12"
+                                                   FontAttributes="Bold"
+                                                   TextColor="#1A1D26" />
+                                        </VerticalStackLayout>
+
+                                        <Border Grid.Column="1"
+                                                Padding="14,10"
+                                                StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 10"
+                                                BackgroundColor="{StaticResource Primary}"
+                                                VerticalOptions="Center">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer
+                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:PRListViewModel}}, Path=OpenDetailsCommand}"
+                                                    CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="Details"
+                                                   FontSize="12"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{StaticResource White}"
+                                                   VerticalOptions="Center"
+                                                   HorizontalOptions="Center" />
+                                        </Border>
+
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <!-- Live Loader Overlay inside PRListPage while rows load -->
+                    <Grid Grid.Row="1"
+                          IsVisible="{Binding IsLoading}"
+                          BackgroundColor="{StaticResource White}">
+                        <VerticalStackLayout VerticalOptions="Center"
+                                             HorizontalOptions="Center"
+                                             Spacing="12">
+                            <Grid WidthRequest="38" HeightRequest="38" HorizontalOptions="Center">
+                                <ActivityIndicator IsRunning="True"
+                                                   Color="{StaticResource Primary}"
+                                                   HorizontalOptions="Fill"
+                                                   VerticalOptions="Fill" />
+                            </Grid>
+                            <Label Text="Loading PRs..."
+                                   FontSize="13"
+                                   FontAttributes="Bold"
+                                   TextColor="#1A1D26"
+                                   HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- LAZY DETAILS MODAL HOST -->
+        <ContentView x:Name="ModalHost"
+                     IsVisible="{Binding IsDetailsModalVisible}" />
+
+        <!-- LAZY DOCUMENT PREVIEW HOST -->
+        <ContentView x:Name="DocumentHost"
+                     IsVisible="{Binding IsDocumentPreviewVisible}" />
+    </Grid>
+</ContentPage>

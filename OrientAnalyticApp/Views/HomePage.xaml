@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:OrientAnalyticApp.ViewModels"
+             xmlns:models="clr-namespace:OrientAnalyticApp.Models"
+             x:Class="OrientAnalyticApp.Views.HomePage"
+             x:DataType="vm:HomeViewModel"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#7A1315">
+
+    <Grid>
+        <!-- MAIN HOME DASHBOARD -->
+        <Grid RowDefinitions="Auto, *">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#9C1D1F" Offset="0.0" />
+                    <GradientStop Color="#4A090B" Offset="1.0" />
+                </LinearGradientBrush>
+            </Grid.Background>
+
+            <!-- 1. Open Crimson Header Area -->
+            <VerticalStackLayout Grid.Row="0"
+                                 Padding="20,18,20,24"
+                                 Spacing="18">
+
+                <!-- Logo + Title + Logout -->
+                <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="12">
+                    <Border Grid.Column="0"
+                            WidthRequest="42"
+                            HeightRequest="42"
+                            Padding="6"
+                            StrokeShape="RoundRectangle 12"
+                            StrokeThickness="0"
+                            BackgroundColor="{StaticResource White}"
+                            VerticalOptions="Center">
+                        <Image Source="oes_logo.png" Aspect="AspectFit" />
+                    </Border>
+
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                        <Label Text="Orient Analytic App"
+                               FontSize="17"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource White}" />
+                        <Label Text="Orient Energy Systems"
+                               FontSize="11"
+                               TextColor="#F8D7D8" />
+                    </VerticalStackLayout>
+
+                    <Border Grid.Column="2"
+                            Padding="12,8"
+                            Stroke="#55FFFFFF"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 20"
+                            BackgroundColor="#24000000"
+                            VerticalOptions="Center">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding LogoutCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                            <Image Source="ic_logout.png" WidthRequest="14" HeightRequest="14" />
+                            <Label Text="Logout"
+                                   FontSize="12"
+                                   FontAttributes="Bold"
+                                   TextColor="{StaticResource White}" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
+
+                <!-- User & Live Clock Row -->
+                <!-- User & Live Clock Row -->
+                <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Grid.Column="0" Spacing="3">
+                        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                            <Label Text="Hello,"
+                                   FontSize="13"
+                                   TextColor="#F8D7D8"
+                                   VerticalOptions="Center" />
+                          
+                        </HorizontalStackLayout>
+
+                        <Label Text="{Binding UserName}"
+                               FontSize="20"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource White}"
+                               LineBreakMode="TailTruncation" />
+
+                        
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="1"
+                                         VerticalOptions="End"
+                                         HorizontalOptions="End"
+                                         Spacing="2">
+                        <Label Text="{Binding CurrentTime}"
+                               FontSize="16"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource White}"
+                               HorizontalOptions="End" />
+                        <Label Text="{Binding CurrentDayDate}"
+                               FontSize="11"
+                               TextColor="#F8D7D8"
+                               HorizontalOptions="End" />
+                    </VerticalStackLayout>
+                </Grid>
+            </VerticalStackLayout>
+
+            <!-- 2. Curved White Bottom Sheet Holding the 3-Column Grid -->
+            <!-- 2. Curved White Bottom Sheet with Instant 3-Column Static Grid -->
+            <Border Grid.Row="1"
+                    BackgroundColor="{StaticResource White}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 30,30,0,0"
+                    Padding="14,18,14,10">
+
+                <ScrollView VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="SELECT MODULE"
+                               FontSize="11"
+                               FontAttributes="Bold"
+                               CharacterSpacing="1.2"
+                               TextColor="#6B7280"
+                               Margin="6,0,6,0" />
+
+                        <Grid ColumnDefinitions="*, *, *"
+                              RowDefinitions="Auto, Auto, Auto"
+                              ColumnSpacing="10"
+                              RowSpacing="10">
+
+                            <!-- Row 0, Col 0: PR -->
+                            <Border Grid.Row="0" Grid.Column="0"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}"
+                          CommandParameter="PR" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_pr.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="PR" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="Purchase Req." FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Row 0, Col 1: PO -->
+                            <Border Grid.Row="0" Grid.Column="1"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="PO" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_po.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="PO" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="Purchase Order" FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Row 0, Col 2: ROP -->
+                            <Border Grid.Row="0" Grid.Column="2"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="ROP" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_rop.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="ROP" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="Reorder Point" FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Row 1, Col 0: Travel -->
+                            <Border Grid.Row="1" Grid.Column="0"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Travel" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_travel.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="Travel" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="Travel Req." FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Row 1, Col 1: Gate Pass -->
+                            <Border Grid.Row="1" Grid.Column="1"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Gate Pass" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_gatepass.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="Gate Pass" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="Entry / Exit" FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Row 1, Col 2: Leave Request -->
+                            <Border Grid.Row="1" Grid.Column="2"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Leave Request" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_leave.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="Leave Request" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="HR Leave" FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Row 2, Col 0: Payment -->
+                            <Border Grid.Row="2" Grid.Column="0"
+                                    Padding="8,16"
+                                    MinimumHeightRequest="118"
+                                    BackgroundColor="#F6F8FC"
+                                    Stroke="#E6EAF2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Payment" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Border WidthRequest="48" HeightRequest="48" Padding="11" StrokeShape="RoundRectangle 14" Stroke="#E6EAF2" StrokeThickness="1" BackgroundColor="{StaticResource White}" HorizontalOptions="Center">
+                                        <Image Source="ic_payment.png" Aspect="AspectFit" />
+                                    </Border>
+                                    <Label Text="Payment" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" HorizontalTextAlignment="Center" />
+                                    <Label Text="Vouchers" FontSize="10" TextColor="#6B7280" HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                        </Grid>
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+        </Grid>
+
+        <!-- LOADING OVERLAY (3 Pulsing Crimson Dots — Zero Rotation Glitches) -->
+        <!-- LOADING OVERLAY -->
+        <Grid IsVisible="{Binding IsBusy}"
+              BackgroundColor="#66000000">
+            <Border Padding="24,20"
+                    BackgroundColor="{StaticResource White}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 18"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+                <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
+                    <ActivityIndicator IsRunning="True"
+                                       Color="{StaticResource Primary}"
+                                       WidthRequest="36"
+                                       HeightRequest="36"
+                                       HorizontalOptions="Center" />
+                    <Label Text="Opening PR..."
+                           FontSize="13"
+                           FontAttributes="Bold"
+                           TextColor="#1A1D26"
+                           HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+        <!-- Navigation Loader Overlay -->
+        <Grid IsVisible="{Binding IsNavigating}"
+              BackgroundColor="#66000000"
+              InputTransparent="False">
+            <Border Padding="20,16"
+                    BackgroundColor="{StaticResource White}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 16"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+                <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <ActivityIndicator IsRunning="True"
+                                       Color="#9C1D1F"
+                                       WidthRequest="34"
+                                       HeightRequest="34" />
+                    <Label Text="Opening..."
+                           FontSize="12"
+                           FontAttributes="Bold"
+                           TextColor="#1A1D26" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

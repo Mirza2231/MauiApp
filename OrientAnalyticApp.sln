@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37516.0 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrientAnalyticApp", "OrientAnalyticApp\OrientAnalyticApp.csproj", "{B6FD3435-CE30-4197-BF38-38747EF22FAD}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B6FD3435-CE30-4197-BF38-38747EF22FAD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B6FD3435-CE30-4197-BF38-38747EF22FAD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B6FD3435-CE30-4197-BF38-38747EF22FAD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B6FD3435-CE30-4197-BF38-38747EF22FAD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {89551ECE-9DFF-4E07-813C-4B5440773579}
+	EndGlobalSection
+EndGlobal

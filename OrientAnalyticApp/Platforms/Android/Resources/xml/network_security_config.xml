@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- PRODUCTION (release builds): HTTPS only. No cleartext permitted anywhere.
+         The API host survey.orient-power.com uses a publicly-trusted Sectigo
+         certificate, validated against the system trust store — no bundled
+         cert or pinning. Metro/localhost cleartext for development lives in
+         src/debug/res/xml/network_security_config.xml and applies to debug
+         builds only, so release/Play Store builds stay HTTPS-only. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- PRODUCTION API host — HTTPS only.
+         WORKAROUND: the IIS server serves an incomplete chain (leaf + R36 only,
+         missing the cross-signed R46 bridge to the trusted USERTrust root).
+         Browsers paper over this via AIA fetching; Android's OkHttp does NOT, so
+         the handshake fails with a generic "Network Error". Until the server serves
+         the full chain (see HTTPS_IIS_FIX_GUIDE.md, Section 2), bundle the missing
+         Sectigo intermediates as additional trust anchors for this host only.
+         These are PUBLIC certs (not secrets). Once the server chain is fixed,
+         remove the @raw lines below and the .crt files in res/raw/. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">orient-power.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/sectigo_ca_dv_r36" />
+            <certificates src="@raw/sectigo_root_r46" />
+        </trust-anchors>
+    </domain-config>
+
+    <!-- OrientModaraba's backend is plain HTTP (no TLS) — scoped exception for
+         this host only. Push their backend to HTTPS when possible; until then
+         this is the narrowest opening that still lets the tenant work. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">ep.orient-power.come</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
+

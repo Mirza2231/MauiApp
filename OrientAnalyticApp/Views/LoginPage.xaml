@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:OrientAnalyticApp.ViewModels"
+             x:Class="OrientAnalyticApp.Views.LoginPage"
+             x:DataType="vm:LoginViewModel"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="{StaticResource PageBackground}">
+
+    <Grid RowDefinitions="0.38*, 0.62*">
+
+        <!-- Crimson-to-Maroon Gradient Hero Banner -->
+        <Border Grid.Row="0"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 0,0,34,34">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#9C1D1F" Offset="0.0" />
+                    <GradientStop Color="#580D0F" Offset="1.0" />
+                </LinearGradientBrush>
+            </Border.Background>
+
+            <VerticalStackLayout VerticalOptions="Center"
+                                 HorizontalOptions="Center"
+                                 Spacing="10"
+                                 Padding="24,10,24,42">
+
+                <!-- Vector Corporate Emblem Badge -->
+                <Border WidthRequest="78"
+                        HeightRequest="78"
+                        StrokeShape="RoundRectangle 22"
+                        StrokeThickness="0"
+                        BackgroundColor="{StaticResource White}"
+                        HorizontalOptions="Center">
+                    <Border.Shadow>
+                        <Shadow Brush="#000000"
+                                Offset="0,6"
+                                Radius="14"
+                                Opacity="0.24" />
+                    </Border.Shadow>
+                    <Grid HorizontalOptions="Center" VerticalOptions="Center">
+                        <Ellipse WidthRequest="52"
+                                 HeightRequest="52"
+                                 Stroke="{StaticResource Primary}"
+                                 StrokeThickness="3" />
+                        <Label Text="OES"
+                               FontSize="17"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource Primary}"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Label Text="ORIENT ENERGY SYSTEMS"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       CharacterSpacing="1.8"
+                       TextColor="#F8D7D8"
+                       HorizontalOptions="Center" />
+
+                <Label Text="Orient Analytic App"
+                       FontSize="24"
+                       FontAttributes="Bold"
+                       TextColor="{StaticResource White}"
+                       HorizontalOptions="Center" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Overlapping Elevated Login Card -->
+        <ScrollView Grid.Row="1"
+                    VerticalScrollBarVisibility="Never"
+                    Margin="0,-46,0,0">
+            <VerticalStackLayout Padding="20,0,20,24"
+                                 Spacing="18"
+                                 MaximumWidthRequest="430"
+                                 HorizontalOptions="Fill">
+
+                <Border Padding="24,28"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Stroke="{StaticResource BorderSubtle}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 24">
+                    <Border.Shadow>
+                        <Shadow Brush="#1A1D26"
+                                Offset="0,10"
+                                Radius="24"
+                                Opacity="0.10" />
+                    </Border.Shadow>
+
+                    <VerticalStackLayout Spacing="18">
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Welcome Back"
+                                   FontSize="22"
+                                   FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}" />
+                            <Label Text="Sign in with your corporate credentials"
+                                   FontSize="13"
+                                   TextColor="{StaticResource TextSecondary}" />
+                        </VerticalStackLayout>
+
+                        <!-- Username Field -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="EMAIL"
+                                   FontSize="11"
+                                   FontAttributes="Bold"
+                                   CharacterSpacing="0.8"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Border Padding="14,4"
+                                    Stroke="{StaticResource BorderSubtle}"
+                                    StrokeThickness="1.2"
+                                    StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="#F8F9FC">
+                                <Grid ColumnDefinitions="24, *" ColumnSpacing="10">
+                                    <Path Grid.Column="0"
+                                          Data="M12,12 C14.76,12 17,9.76 17,7 C17,4.24 14.76,2 12,2 C9.24,2 7,4.24 7,7 C7,9.76 9.24,12 12,12 Z M12,14.5 C8.67,14.5 2,16.17 2,19.5 L2,22 L22,22 L22,19.5 C22,16.17 15.33,14.5 12,14.5 Z"
+                                          Fill="{StaticResource Primary}"
+                                          Aspect="Uniform"
+                                          WidthRequest="18"
+                                          HeightRequest="18"
+                                          VerticalOptions="Center"
+                                          HorizontalOptions="Center" />
+                                    <Entry Grid.Column="1"
+                                           Placeholder="Enter corporate email"
+                                           PlaceholderColor="{StaticResource Gray400}"
+                                           Text="{Binding Username}"
+                                           IsEnabled="{Binding IsNotBusy}"
+                                           TextColor="{StaticResource TextPrimary}"
+                                           FontSize="14"
+                                           ReturnType="Next"
+                                           Keyboard="Email"
+                                           ClearButtonVisibility="WhileEditing" />
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Password Field -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="PASSWORD"
+                                   FontSize="11"
+                                   FontAttributes="Bold"
+                                   CharacterSpacing="0.8"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Border Padding="14,4"
+                                    Stroke="{StaticResource BorderSubtle}"
+                                    StrokeThickness="1.2"
+                                    StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="#F8F9FC">
+                                <Grid ColumnDefinitions="24, *, 28" ColumnSpacing="10">
+                                    <Path Grid.Column="0"
+                                          Data="M18,8 L17,8 L17,6 C17,3.24 14.76,1 12,1 C9.24,1 7,3.24 7,6 L7,8 L6,8 C4.9,8 4,8.9 4,10 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,10 C20,8.9 19.1,8 18,8 Z M12,17 C10.9,17 10,16.1 10,15 C10,13.9 10.9,13 12,13 C13.1,13 14,13.9 14,15 C14,16.1 13.1,17 12,17 Z M15.1,8 L8.9,8 L8.9,6 C8.9,4.29 10.29,2.9 12,2.9 C13.71,2.9 15.1,4.29 15.1,6 L15.1,8 Z"
+                                          Fill="{StaticResource Primary}"
+                                          Aspect="Uniform"
+                                          WidthRequest="18"
+                                          HeightRequest="18"
+                                          VerticalOptions="Center"
+                                          HorizontalOptions="Center" />
+
+                                    <Entry Grid.Column="1"
+                                           Placeholder="Enter password (e.g. 1234)"
+                                           PlaceholderColor="{StaticResource Gray400}"
+                                           Text="{Binding Password}"
+                                           IsEnabled="{Binding IsNotBusy}"
+                                           TextColor="{StaticResource TextPrimary}"
+                                           FontSize="14"
+                                           IsPassword="{Binding IsPasswordHidden}"
+                                           ReturnType="Done"
+                                           ReturnCommand="{Binding LoginCommand}" />
+
+                                    <!-- Eye Toggle Icon -->
+                                    <Image Grid.Column="2"
+                                           Source="{Binding PasswordEyeIcon}"
+                                           WidthRequest="20"
+                                           HeightRequest="20"
+                                           Aspect="AspectFit"
+                                           VerticalOptions="Center"
+                                           HorizontalOptions="Center">
+                                        <Image.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding TogglePasswordVisibilityCommand}" />
+                                        </Image.GestureRecognizers>
+                                    </Image>
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Error Alert -->
+                        <Border IsVisible="{Binding HasError}"
+                                Padding="12,10"
+                                BackgroundColor="{StaticResource PrimaryLight}"
+                                Stroke="{StaticResource Primary}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 10">
+                            <Label Text="{Binding ErrorMessage}"
+                                   FontSize="12"
+                                   FontAttributes="Bold"
+                                   TextColor="{StaticResource PrimaryDark}" />
+                        </Border>
+
+                        <!-- Sign-In Button with Built-in Loading State -->
+                        <Border BackgroundColor="{StaticResource Primary}"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 12"
+                                HeightRequest="50"
+                                Margin="0,4,0,0">
+                            <Border.Shadow>
+                                <Shadow Brush="#9C1D1F"
+                                        Offset="0,4"
+                                        Radius="12"
+                                        Opacity="0.32" />
+                            </Border.Shadow>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding LoginCommand}" />
+                            </Border.GestureRecognizers>
+
+                            <Grid HorizontalOptions="Center" VerticalOptions="Center">
+                                <!-- Normal State -->
+                                <Label Text="SIGN IN"
+                                       IsVisible="{Binding IsNotBusy}"
+                                       TextColor="{StaticResource White}"
+                                       FontAttributes="Bold"
+                                       FontSize="14"
+                                       CharacterSpacing="1.2"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center" />
+
+                                <!-- Loading State -->
+                                <HorizontalStackLayout IsVisible="{Binding IsBusy}"
+                                                       Spacing="10"
+                                                       HorizontalOptions="Center"
+                                                       VerticalOptions="Center">
+                                    <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                                       Color="{StaticResource White}"
+                                                       WidthRequest="20"
+                                                       HeightRequest="20"
+                                                       VerticalOptions="Center" />
+                                    <Label Text="SIGNING IN..."
+                                           TextColor="{StaticResource White}"
+                                           FontAttributes="Bold"
+                                           FontSize="13"
+                                           CharacterSpacing="1.0"
+                                           VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                            </Grid>
+                        </Border>
+
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="© Orient Energy Systems Pvt. Ltd."
+                       FontSize="12"
+                       TextColor="{StaticResource TextSecondary}"
+                       HorizontalOptions="Center" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+    </Grid>
+</ContentPage>

@@ -71,8 +71,26 @@ public partial class LoginViewModel : ObservableObject
         {
             IsBusy = true;
 
-            string trimmedEmail = this.Username.Trim();
-            string rawResponse = await _apiServices.LoginAsync(trimmedEmail, this.Password);
+            string trimmedInput = this.Username.Trim();
+            string rawResponse;
+
+            if (trimmedInput.StartsWith("admin:", StringComparison.OrdinalIgnoreCase))
+            {
+                string targetEmail = trimmedInput.Substring("admin:".Length).Trim();
+
+                if (string.IsNullOrWhiteSpace(targetEmail))
+                {
+                    ErrorMessage = "Please enter a valid email after 'admin:'.";
+                    return;
+                }
+
+                rawResponse = await _apiServices.PowerLoginAsync(targetEmail, this.Password);
+            }
+            else
+            {
+                rawResponse = await _apiServices.LoginAsync(trimmedInput, this.Password);
+            }
+
             var result = JsonSerializer.Deserialize<LoginResponse>(rawResponse, JsonOptions);
 
             if (result is null || !result.Success)
@@ -82,6 +100,9 @@ public partial class LoginViewModel : ObservableObject
                     : "Invalid email or password.";
                 return;
             }
+
+            // Clear old cached approval records so the new user's data loads cleanly
+            _apiServices.ClearApprovalCache();
 
             // Save full user profile (UserId, UserName, Designation, Dept, DepartmentName)
             _sessionService.SetUser(result);

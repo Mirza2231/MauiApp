@@ -219,5 +219,21 @@ namespace OrientAnalyticApp.Services
                 throw new InvalidOperationException($"Unable to process approval data. Details: {details}", ex);
             }
         }
+
+        public async Task<string> PowerLoginAsync(string email, string password)
+        {
+            string url = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/PowerLogin?Email={Uri.EscapeDataString(email)}&Password={Uri.EscapeDataString(password)}";
+
+            using var response = await _httpClient.GetAsync(url);
+            string responseBody = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new Exception($"PowerLogin failed ({(int)response.StatusCode}): {responseBody}");
+            }
+
+            return responseBody;
+        }
+
     }
 }

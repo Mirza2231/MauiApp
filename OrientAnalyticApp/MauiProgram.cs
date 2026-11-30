@@ -38,11 +38,32 @@ public static class MauiProgram
         builder.Services.AddSingleton<HomePage>();
         builder.Services.AddTransient<ApprovalListViewModel>();
         builder.Services.AddTransient<ApprovalListPage>();
-
+#if ANDROID
+        builder.Services.AddSingleton<IApprovalNotificationService, OrientAnalyticApp.Platforms.Android.AndroidApprovalNotificationService>();
+#endif
         builder.Services.AddSingleton<PRListViewModel>();
         builder.Services.AddSingleton<PRListPage>();
 
-        builder.Services.AddSingleton<HttpClient>();
+        builder.Services.AddSingleton<HttpClient>(_ =>
+        {
+#if ANDROID
+            var handler = new Xamarin.Android.Net.AndroidMessageHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                ConnectTimeout = TimeSpan.FromSeconds(30),
+                ReadTimeout = TimeSpan.FromSeconds(45)
+            };
+#else
+            var handler = new HttpClientHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All
+            };
+#endif
+            return new HttpClient(handler)
+            {
+                Timeout = TimeSpan.FromSeconds(60)
+            };
+        });
 
         builder.Services.AddSingleton<OrientAnalyticApp.Services.ApiServices>();
                         

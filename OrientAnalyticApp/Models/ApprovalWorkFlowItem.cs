@@ -5,16 +5,16 @@ namespace OrientAnalyticApp.Models;
 public class ApprovalWorkFlowItem
 {
     [JsonPropertyName("ID")]
-    public int Id { get; set; }
+    public int? Id { get; set; }
 
     [JsonPropertyName("REQUESTID")]
-    public int RequestId { get; set; }
+    public int? RequestId { get; set; }
 
     [JsonPropertyName("Doctype")]
-    public string Doctype { get; set; } = string.Empty;
+    public string Doctype { get; set; } = "N/A";
 
     [JsonPropertyName("docno")]
-    public string DocNo { get; set; } = string.Empty;
+    public string DocNo { get; set; } = "N/A";
 
     [JsonPropertyName("Docdate")]
     public DateTime? DocDate { get; set; }
@@ -23,112 +23,120 @@ public class ApprovalWorkFlowItem
     public DateTime? SubmissionDate { get; set; }
 
     [JsonPropertyName("docamount")]
-    public decimal DocAmount { get; set; }
+    public decimal? DocAmount { get; set; }
 
     [JsonPropertyName("PURCHPOOLID")]
-    public string PurchPoolId { get; set; } = string.Empty;
+    public string PurchPoolId { get; set; } = "N/A";
 
     [JsonPropertyName("projid")]
-    public string ProjId { get; set; } = string.Empty;
+    public string ProjId { get; set; } = "N/A";
 
     [JsonPropertyName("projname")]
-    public string ProjName { get; set; } = string.Empty;
+    public string ProjName { get; set; } = "N/A";
 
     [JsonPropertyName("deptname")]
-    public string DeptName { get; set; } = string.Empty;
+    public string DeptName { get; set; } = "N/A";
 
     [JsonPropertyName("branchname")]
-    public string BranchName { get; set; } = string.Empty;
+    public string BranchName { get; set; } = "N/A";
 
     [JsonPropertyName("secname")]
-    public string SecName { get; set; } = string.Empty;
+    public string SecName { get; set; } = "N/A";
 
     [JsonPropertyName("Procurenature")]
-    public string ProcureNature { get; set; } = string.Empty;
+    public string ProcureNature { get; set; } = "N/A";
 
     [JsonPropertyName("PRType")]
-    public string PRType { get; set; } = string.Empty;
+    public string PRType { get; set; } = "N/A";
 
     [JsonPropertyName("subjecttxt")]
-    public string SubjectTxt { get; set; } = string.Empty;
+    public string SubjectTxt { get; set; } = "N/A";
 
     [JsonPropertyName("SUBMITBYNAME")]
-    public string SubmitByName { get; set; } = string.Empty;
+    public string SubmitByName { get; set; } = "N/A";
 
     [JsonPropertyName("SUBMITBYUSERID")]
-    public string SubmitByUserId { get; set; } = string.Empty;
+    public string SubmitByUserId { get; set; } = "N/A";
 
     [JsonPropertyName("requestdatetime")]
-    public string RequestDateTime { get; set; } = string.Empty;
+    public string RequestDateTime { get; set; } = "N/A";
 
     [JsonPropertyName("Appoverid")]
-    public string ApproverId { get; set; } = string.Empty;
+    public string ApproverId { get; set; } = "N/A";
 
     [JsonPropertyName("AppoverName")]
-    public string ApproverName { get; set; } = string.Empty;
+    public string ApproverName { get; set; } = "N/A";
 
     [JsonPropertyName("VENDORNAME")]
-    public string VendorName { get; set; } = string.Empty;
+    public string VendorName { get; set; } = "N/A";
 
     [JsonPropertyName("token")]
-    public string Token { get; set; } = string.Empty;
+    public string Token { get; set; } = "N/A";
 
     [JsonPropertyName("SubsequentDocument")]
-    public string SubsequentDocument { get; set; } = string.Empty;
+    public string SubsequentDocument { get; set; } = "N/A";
 
     [JsonPropertyName("Status")]
-    public string Status { get; set; } = string.Empty;
+    public string Status { get; set; } = "N/A";
 
     [JsonPropertyName("FinalStatus")]
-    public string FinalStatus { get; set; } = string.Empty;
+    public string FinalStatus { get; set; } = "N/A";
 
     [JsonPropertyName("COMMENTS")]
-    public string Comments { get; set; } = string.Empty;
+    public string Comments { get; set; } = "N/A";
 
     [JsonPropertyName("Duration")]
-    public string Duration { get; set; } = string.Empty;
+    public string Duration { get; set; } = "N/A";
 
     [JsonPropertyName("AccessFolder")]
-    public string AccessFolder { get; set; } = string.Empty;
+    public string AccessFolder { get; set; } = "N/A";
 
     [JsonPropertyName("Sequence")]
-    public int Sequence { get; set; }
+    public int? Sequence { get; set; }
 
-    // UI Helper Properties (Card par saaf formatting dikhane ke liye)
+    private string? _searchIndex;
+    [JsonIgnore]
+    public string SearchIndex => _searchIndex ??=
+        $"{DocNo} {Doctype} {SubmitByName} {VendorName} {DeptName} {ProjName} {SubjectTxt} {Status}".ToLowerInvariant();
+    // <-- END ADD -->
+    private static bool HasValue(string? val) =>
+        !string.IsNullOrWhiteSpace(val) && !val.Equals("N/A", StringComparison.OrdinalIgnoreCase);
+
+    // UI Helper Properties
     public string FormattedDocDate => DocDate.HasValue && DocDate.Value.Year > 1900
         ? DocDate.Value.ToString("dd MMM yyyy")
-        : "-";
+        : "N/A";
 
-    public string FormattedAmount => $"PKR {DocAmount:N0}";
+    public string FormattedAmount => DocAmount.HasValue ? $"PKR {DocAmount.Value:N0}" : "N/A";
 
     public string DisplayTitle =>
-        !string.IsNullOrWhiteSpace(SubjectTxt) ? SubjectTxt :
-        !string.IsNullOrWhiteSpace(VendorName) ? VendorName :
-        !string.IsNullOrWhiteSpace(DeptName) ? DeptName :
-        (!string.IsNullOrWhiteSpace(Doctype) ? Doctype : Doctype);
+        HasValue(SubjectTxt) ? SubjectTxt :
+        HasValue(VendorName) ? VendorName :
+        HasValue(DeptName) ? DeptName :
+        (HasValue(Doctype) ? Doctype : "N/A");
 
     public string RequesterDeptLine =>
-        !string.IsNullOrWhiteSpace(DeptName)
-            ? $"{SubmitByName} • {DeptName}"
-            : SubmitByName;
+        HasValue(DeptName)
+            ? $"{(HasValue(SubmitByName) ? SubmitByName : "N/A")} • {DeptName}"
+            : (HasValue(SubmitByName) ? SubmitByName : "N/A");
 
     public string AmountDateLine => $"{FormattedAmount}  •  {FormattedDocDate}";
 
     public string CostCenterDisplay =>
-        !string.IsNullOrWhiteSpace(PurchPoolId) ? PurchPoolId :
-        (!string.IsNullOrWhiteSpace(ProjId) ? ProjId : "-");
+        HasValue(PurchPoolId) ? PurchPoolId :
+        (HasValue(ProjId) ? ProjId : "N/A");
 
     public string SupplierDisplay =>
-        !string.IsNullOrWhiteSpace(VendorName) ? VendorName : "-";
+        HasValue(VendorName) ? VendorName : "N/A";
 
     public string RemarksDisplay =>
-        !string.IsNullOrWhiteSpace(Comments) ? Comments : "No remarks provided.";
+        HasValue(Comments) ? Comments : "N/A";
 
     public string LineItemsDisplay =>
-        $"Document Type: {Doctype} ({Doctype})\n" +
-        $"Section: {(string.IsNullOrWhiteSpace(SecName) ? "-" : SecName)}\n" +
-        $"Branch: {(string.IsNullOrWhiteSpace(BranchName) ? "-" : BranchName)}\n" +
-        $"Approver: {(string.IsNullOrWhiteSpace(ApproverName) ? "-" : ApproverName)} ({Status})";
+        $"Document Type: {(HasValue(Doctype) ? Doctype : "N/A")}\n" +
+        $"Section: {(HasValue(SecName) ? SecName : "N/A")}\n" +
+        $"Branch: {(HasValue(BranchName) ? BranchName : "N/A")}\n" +
+        $"Approver: {(HasValue(ApproverName) ? ApproverName : "N/A")} ({(HasValue(Status) ? Status : "N/A")})";
 
     public Color StatusTextColor => Status?.Trim().ToUpperInvariant() switch
     {
@@ -138,6 +146,6 @@ public class ApprovalWorkFlowItem
     };
 
     public bool IsPending =>
-        string.IsNullOrWhiteSpace(Status) ||
+        !HasValue(Status) ||
         Status.Trim().Equals("PENDING", StringComparison.OrdinalIgnoreCase);
 }

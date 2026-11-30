@@ -12,7 +12,11 @@ public partial class ApprovalListViewModel : ObservableObject
     private readonly ApiServices _apiServices;
     private readonly ISessionService _sessionService;
 
+    private const int PageSize = 35;
     private List<ApprovalWorkFlowItem> _allDoctypeItems = new();
+    private List<ApprovalWorkFlowItem> _currentMatchedItems = new();
+    private CancellationTokenSource? _searchCts;
+    private bool _isLoadingMore;
 
     [ObservableProperty]
     private string _doctype = string.Empty;
@@ -93,7 +97,31 @@ public partial class ApprovalListViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value)
     {
-        ApplySearchFilter();
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        _searchCts = new CancellationTokenSource();
+        var token = _searchCts.Token;
+
+        _ = DebouncedSearchAsync(value, token);
+    }
+
+    private async Task DebouncedSearchAsync(string queryText, CancellationToken token)
+    {
+        try
+        {
+            // Wait 250ms after user stops typing; if cleared, run immediately
+            if (!string.IsNullOrWhiteSpace(queryText))
+                await Task.Delay(250, token);
+
+            if (token.IsCancellationRequested)
+                return;
+
+            await ApplySearchFilterAsync(queryText, token);
+        }
+        catch (TaskCanceledException)
+        {
+            // Superseded by newer keystroke
+        }
     }
 
     [RelayCommand]
@@ -111,13 +139,13 @@ public partial class ApprovalListViewModel : ObservableObject
         try
         {
             IsOpeningDetails = true;
-            await Task.Yield(); // UI thread par foran loader show karega
+            await Task.Yield();
 
             SelectedItem = item;
             IsDocumentPreviewVisible = false;
             IsDetailsModalVisible = true;
 
-            await Task.Delay(50); // Modal render complete hone tak loader hold rakhega
+            await Task.Delay(50);
         }
         finally
         {
@@ -172,18 +200,27 @@ public partial class ApprovalListViewModel : ObservableObject
             IsLoading = true;
 
             string empId = _sessionService.UserId ?? string.Empty;
-            var allRecords = await _apiServices.GetApprovalWorkFlowDataAsync(empId, forceRefresh);
+            string targetDoctype = Doctype?.Trim() ?? string.Empty;
 
-            _allDoctypeItems = allRecords
-                .Where(x => !string.IsNullOrWhiteSpace(x.Doctype) &&
-                            x.Doctype.Trim().Equals(Doctype?.Trim(), StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            // Fetch only this specific doctype (pending records) directly from API/cache
+            var records = await _apiServices.GetApprovalWorkFlowDataAsync(
+                empId,
+                doctype: targetDoctype,
+                forceRefresh: forceRefresh);
 
-            ApplySearchFilter();
+            _allDoctypeItems = string.IsNullOrWhiteSpace(targetDoctype)
+                ? records
+                : records
+                    .Where(x => string.IsNullOrWhiteSpace(x.Doctype) ||
+                                x.Doctype.Trim().Equals(targetDoctype, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+            await ApplySearchFilterAsync(SearchText, CancellationToken.None);
         }
         catch (Exception ex)
         {
             _allDoctypeItems.Clear();
+            _currentMatchedItems.Clear();
             FilteredItems.Clear();
             IsEmpty = true;
             EmptyMessage = "No data found";
@@ -197,39 +234,67 @@ public partial class ApprovalListViewModel : ObservableObject
         }
     }
 
-    private void ApplySearchFilter()
+    private async Task ApplySearchFilterAsync(string? rawSearch, CancellationToken token)
     {
+        var sourceList = _allDoctypeItems;
+        string term = rawSearch?.Trim().ToLowerInvariant() ?? string.Empty;
+
+        // Filter 3,050 items off the UI thread using the pre-computed SearchIndex
+        List<ApprovalWorkFlowItem> matched = await Task.Run(() =>
+        {
+            if (string.IsNullOrEmpty(term))
+                return sourceList;
+
+            return sourceList
+                .Where(x => x.SearchIndex.Contains(term, StringComparison.Ordinal))
+                .ToList();
+        }, token);
+
+        if (token.IsCancellationRequested)
+            return;
+
+        _currentMatchedItems = matched;
+
         FilteredItems.Clear();
-
-        IEnumerable<ApprovalWorkFlowItem> query = _allDoctypeItems;
-
-        if (!string.IsNullOrWhiteSpace(SearchText))
+        int initialCount = Math.Min(PageSize, _currentMatchedItems.Count);
+        for (int i = 0; i < initialCount; i++)
         {
-            string term = SearchText.Trim();
-            query = query.Where(x =>
-                (!string.IsNullOrWhiteSpace(x.DocNo) && x.DocNo.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(x.SubmitByName) && x.SubmitByName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(x.DeptName) && x.DeptName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(x.VendorName) && x.VendorName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(x.SubjectTxt) && x.SubjectTxt.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            FilteredItems.Add(_currentMatchedItems[i]);
         }
 
-        foreach (var item in query)
-        {
-            FilteredItems.Add(item);
-        }
-
-        IsEmpty = FilteredItems.Count == 0;
+        IsEmpty = _currentMatchedItems.Count == 0;
         EmptyMessage = "No data found";
         UpdateBadgeCount();
+    }
+
+    [RelayCommand]
+    private void LoadMoreItems()
+    {
+        if (_isLoadingMore || FilteredItems.Count >= _currentMatchedItems.Count)
+            return;
+
+        try
+        {
+            _isLoadingMore = true;
+            int startIndex = FilteredItems.Count;
+            int endIndex = Math.Min(startIndex + PageSize, _currentMatchedItems.Count);
+
+            for (int i = startIndex; i < endIndex; i++)
+            {
+                FilteredItems.Add(_currentMatchedItems[i]);
+            }
+        }
+        finally
+        {
+            _isLoadingMore = false;
+        }
     }
 
     private void UpdateBadgeCount()
     {
         string label = string.IsNullOrWhiteSpace(Doctype) ? "Items" : $"{Doctype}s";
-        CountBadgeText = $"{FilteredItems.Count} {label}";
+        CountBadgeText = $"{_currentMatchedItems.Count} {label}";
     }
-
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -244,5 +309,4 @@ public partial class ApprovalListViewModel : ObservableObject
             IsRefreshing = false;
         }
     }
-
 }

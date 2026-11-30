@@ -10,6 +10,7 @@ public partial class LoginViewModel : ObservableObject
 {
     private readonly ApiServices _apiServices;
     private readonly ISessionService _sessionService;
+    private readonly IApprovalNotificationService? _notificationService;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -38,10 +39,14 @@ public partial class LoginViewModel : ObservableObject
     public bool IsNotBusy => !IsBusy;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
-    public LoginViewModel(ApiServices apiServices, ISessionService sessionService)
+    public LoginViewModel(
+            ApiServices apiServices,
+            ISessionService sessionService,
+            IApprovalNotificationService? notificationService = null)
     {
         _apiServices = apiServices;
         _sessionService = sessionService;
+        _notificationService = notificationService;
     }
 
 
@@ -106,6 +111,9 @@ public partial class LoginViewModel : ObservableObject
 
             // Save full user profile (UserId, UserName, Designation, Dept, DepartmentName)
             _sessionService.SetUser(result);
+
+            ApprovalNotificationState.ClearKnownDocNos();
+            _notificationService?.StartBackgroundSync();
 
             // Clear fields before leaving LoginPage
             this.Password = string.Empty;

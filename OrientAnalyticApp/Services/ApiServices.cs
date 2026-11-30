@@ -1,9 +1,10 @@
-﻿using System;
+﻿using OrientAnalyticApp.Models;
+using System;
 using System.Net.Http;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Text.Json;
-using OrientAnalyticApp.Models;
 
 namespace OrientAnalyticApp.Services
 {
@@ -11,9 +12,25 @@ namespace OrientAnalyticApp.Services
     {
         private readonly HttpClient _httpClient;
         private const string BaseUrl = "https://ep.orient-power.com:86/";
-        private List<ApprovalWorkFlowItem> _cachedApprovalItems = new();
+        //private List<ApprovalWorkFlowItem> _cachedApprovalItems = new();
+        //private string _cachedEmpId = string.Empty;
+        //private Task<List<ApprovalWorkFlowItem>>? _inFlightTask;
+        //private string _inFlightEmpId = string.Empty;
+        private readonly Dictionary<string, List<ApprovalWorkFlowItem>> _cachedByKey = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task<List<ApprovalWorkFlowItem>>> _inFlightByKey = new(StringComparer.OrdinalIgnoreCase);
         private string _cachedEmpId = string.Empty;
-
+        private static readonly JsonSerializerOptions SafeJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            NumberHandling = JsonNumberHandling.AllowReadingFromString,
+            Converters =
+            {
+                new TolerantStringConverter(),
+                new TolerantNullableIntConverter(),
+                new TolerantNullableDecimalConverter(),
+                new TolerantNullableDateTimeConverter()
+            }
+        };
         public ApiServices(HttpClient httpClient)
         {
             _httpClient = httpClient;
@@ -67,26 +84,81 @@ namespace OrientAnalyticApp.Services
             }
         }
 
-        public async Task<List<ApprovalWorkFlowItem>> GetApprovalWorkFlowDataAsync(string empId, bool forceRefresh = false)
+        public async Task<List<ApprovalWorkFlowItem>> GetApprovalWorkFlowDataAsync(
+                    string empId,
+                    string doctype,
+                    bool forceRefresh = false)
         {
-            if (string.IsNullOrWhiteSpace(empId))
+            if (string.IsNullOrWhiteSpace(empId) || string.IsNullOrWhiteSpace(doctype))
                 return new List<ApprovalWorkFlowItem>();
 
-            // Agar is EmpId ka data pehle se loaded hai aur forceRefresh false hai to cached list return karein
-            if (!forceRefresh &&
-                _cachedEmpId.Equals(empId, StringComparison.OrdinalIgnoreCase) &&
-                _cachedApprovalItems.Count > 0)
+            if (!_cachedEmpId.Equals(empId, StringComparison.OrdinalIgnoreCase))
             {
-                return _cachedApprovalItems;
+                _cachedByKey.Clear();
+                _cachedEmpId = empId;
             }
 
-            string endpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App?EmpId={Uri.EscapeDataString(empId)}";
+            string normalizedDoctype = doctype.Trim();
+            string cacheKey = $"{empId.Trim()}_{normalizedDoctype}";
+
+            // 1. Instant RAM hit for this doctype
+            if (!forceRefresh &&
+                _cachedByKey.TryGetValue(cacheKey, out var ramItems) &&
+                ramItems.Count > 0)
+            {
+                return ramItems;
+            }
+
+            // 2. Instant Disk hit when app was closed & reopened (Android & iOS)
+            if (!forceRefresh)
+            {
+                var diskItems = await LoadFromDiskCacheAsync(empId, normalizedDoctype);
+                if (diskItems.Count > 0)
+                {
+                    _cachedByKey[cacheKey] = diskItems;
+
+                    // Refresh silently in background so next tap has latest pending records
+                    _ = FetchAndCacheFromApiAsync(empId, normalizedDoctype, cacheKey);
+                    return diskItems;
+                }
+            }
+
+            // 3. Deduplicate concurrent calls for the same (EmpId + Doctype)
+            if (_inFlightByKey.TryGetValue(cacheKey, out var existingTask))
+            {
+                return await existingTask;
+            }
+
+            var fetchTask = FetchAndCacheFromApiAsync(empId, normalizedDoctype, cacheKey);
+            _inFlightByKey[cacheKey] = fetchTask;
+
+            try
+            {
+                return await fetchTask;
+            }
+            finally
+            {
+                _inFlightByKey.Remove(cacheKey);
+            }
+        }
+
+        private async Task<List<ApprovalWorkFlowItem>> FetchAndCacheFromApiAsync(
+            string empId,
+            string doctype,
+            string cacheKey)
+        {
+            string baseEndpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App?EmpId={Uri.EscapeDataString(empId.Trim())}&doctype={Uri.EscapeDataString(doctype.Trim())}";
+            string endpoint = string.IsNullOrWhiteSpace(doctype)
+                ? baseEndpoint
+                : $"{baseEndpoint}&doctype={Uri.EscapeDataString(doctype)}";
 
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-                using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cts.Token);
-                string responseBody = await response.Content.ReadAsStringAsync();
+                using HttpResponseMessage response = await _httpClient.GetAsync(
+                    endpoint,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cts.Token);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -94,25 +166,30 @@ namespace OrientAnalyticApp.Services
                         $"API request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).");
                 }
 
-                if (string.IsNullOrWhiteSpace(responseBody))
+                await using Stream responseStream = await response.Content.ReadAsStreamAsync(cts.Token);
+
+                List<ApprovalWorkFlowItem> items = await Task.Run(async () =>
                 {
-                    _cachedEmpId = empId;
-                    _cachedApprovalItems = new List<ApprovalWorkFlowItem>();
-                    return _cachedApprovalItems;
-                }
+                    using JsonDocument doc = await JsonDocument.ParseAsync(responseStream, cancellationToken: cts.Token);
+                    List<ApprovalWorkFlowItem> parsed = ParseApprovalItems(doc.RootElement, SafeJsonOptions);
 
-                var options = new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true,
-                    NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
-                };
+                    var validItems = new List<ApprovalWorkFlowItem>(parsed.Count);
+                    foreach (var item in parsed)
+                    {
+                        if (item != null && (item.DocNo != "N/A" || item.RequestId.HasValue || item.Id.HasValue))
+                        {
+                            _ = item.SearchIndex;
+                            validItems.Add(item);
+                        }
+                    }
 
-                List<ApprovalWorkFlowItem> items = ParseApprovalItems(responseBody, options);
+                    return validItems;
+                }, cts.Token);
 
-                _cachedEmpId = empId;
-                _cachedApprovalItems = items;
+                _cachedByKey[cacheKey] = items;
+                _ = SaveToDiskCacheAsync(empId, doctype, items);
 
-                return _cachedApprovalItems;
+                return items;
             }
             catch (OperationCanceledException ex) when (!ex.CancellationToken.IsCancellationRequested)
             {
@@ -129,55 +206,115 @@ namespace OrientAnalyticApp.Services
             }
         }
 
-        private static List<ApprovalWorkFlowItem> ParseApprovalItems(string json, JsonSerializerOptions options)
+        private static string GetCacheFilePath(string empId, string doctype)
         {
-            using JsonDocument doc = JsonDocument.Parse(json);
-            JsonElement root = doc.RootElement;
+            string safeId = string.Concat(empId.Where(char.IsLetterOrDigit));
+            string safeDoc = string.IsNullOrWhiteSpace(doctype)
+                ? "ALL"
+                : string.Concat(doctype.Where(char.IsLetterOrDigit)).ToUpperInvariant();
+            return Path.Combine(FileSystem.AppDataDirectory, $"approvals_cache_{safeId}_{safeDoc}.json");
+        }
 
-            // Case 1: API ne double-encoded JSON string bheji ho ("[{...}]")
+        private static async Task SaveToDiskCacheAsync(string empId, string doctype, List<ApprovalWorkFlowItem> items)
+        {
+            try
+            {
+                string path = GetCacheFilePath(empId, doctype);
+                string tempPath = path + ".tmp";
+
+                await using (FileStream fs = new(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
+                {
+                    await JsonSerializer.SerializeAsync(fs, items, SafeJsonOptions);
+                }
+
+                File.Move(tempPath, path, overwrite: true);
+            }
+            catch { }
+        }
+
+        private static async Task<List<ApprovalWorkFlowItem>> LoadFromDiskCacheAsync(string empId, string doctype)
+        {
+            try
+            {
+                string path = GetCacheFilePath(empId, doctype);
+                if (!File.Exists(path))
+                    return new List<ApprovalWorkFlowItem>();
+
+                await using FileStream fs = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 8192, true);
+                var items = await JsonSerializer.DeserializeAsync<List<ApprovalWorkFlowItem>>(fs, SafeJsonOptions);
+
+                if (items == null)
+                    return new List<ApprovalWorkFlowItem>();
+
+                foreach (var item in items)
+                    _ = item.SearchIndex;
+
+                return items;
+            }
+            catch
+            {
+                return new List<ApprovalWorkFlowItem>();
+            }
+        }
+
+        public void ClearApprovalCache()
+        {
+            if (!string.IsNullOrWhiteSpace(_cachedEmpId))
+            {
+                try
+                {
+                    string safeId = string.Concat(_cachedEmpId.Where(char.IsLetterOrDigit));
+                    foreach (var file in Directory.GetFiles(FileSystem.AppDataDirectory, $"approvals_cache_{safeId}_*.json"))
+                    {
+                        File.Delete(file);
+                    }
+                }
+                catch { }
+            }
+
+            _cachedByKey.Clear();
+            _cachedEmpId = string.Empty;
+        }
+
+        private static List<ApprovalWorkFlowItem> ParseApprovalItems(JsonElement root, JsonSerializerOptions options)
+        {
             if (root.ValueKind == JsonValueKind.String)
             {
                 string? innerJson = root.GetString();
                 if (string.IsNullOrWhiteSpace(innerJson))
                     return new List<ApprovalWorkFlowItem>();
 
-                return ParseApprovalItems(innerJson, options);
+                using JsonDocument innerDoc = JsonDocument.Parse(innerJson);
+                return ParseApprovalItems(innerDoc.RootElement, options);
             }
 
-            // Case 2: Direct JSON Array ([{...}, {...}])
             if (root.ValueKind == JsonValueKind.Array)
             {
-                return JsonSerializer.Deserialize<List<ApprovalWorkFlowItem>>(root.GetRawText(), options)
+                return root.Deserialize<List<ApprovalWorkFlowItem>>(options)
                        ?? new List<ApprovalWorkFlowItem>();
             }
 
-            // Case 3: Wrapper Object (e.g. { "data": [...] } ya single item { "Doctype": "ROP", ... })
             if (root.ValueKind == JsonValueKind.Object)
             {
                 foreach (JsonProperty prop in root.EnumerateObject())
                 {
                     if (prop.Value.ValueKind == JsonValueKind.Array)
                     {
-                        return JsonSerializer.Deserialize<List<ApprovalWorkFlowItem>>(prop.Value.GetRawText(), options)
+                        return prop.Value.Deserialize<List<ApprovalWorkFlowItem>>(options)
                                ?? new List<ApprovalWorkFlowItem>();
                     }
                 }
 
-                // Agar object ke andar array nahi hai, to single record object ko list mein wrap karein
                 if (root.TryGetProperty("Doctype", out _) || root.TryGetProperty("doctype", out _))
                 {
-                    var singleItem = JsonSerializer.Deserialize<ApprovalWorkFlowItem>(root.GetRawText(), options);
+                    var singleItem = root.Deserialize<ApprovalWorkFlowItem>(options);
                     return singleItem != null ? new List<ApprovalWorkFlowItem> { singleItem } : new List<ApprovalWorkFlowItem>();
                 }
             }
 
             return new List<ApprovalWorkFlowItem>();
         }
-        public void ClearApprovalCache()
-        {
-            _cachedEmpId = string.Empty;
-            _cachedApprovalItems = new List<ApprovalWorkFlowItem>();
-        }
+    
         public async Task<string> UpdateApprovalDataAsync(string token, string remarks, string command, string Employee)
         {
             string endpoint = string.Empty;
@@ -234,6 +371,121 @@ namespace OrientAnalyticApp.Services
 
             return responseBody;
         }
+
+        public class TolerantStringConverter : JsonConverter<string>
+        {
+            public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                if (reader.TokenType == JsonTokenType.Null)
+                    return "N/A";
+
+                if (reader.TokenType == JsonTokenType.String)
+                {
+                    string? value = reader.GetString();
+                    return string.IsNullOrWhiteSpace(value) ? "N/A" : value.Trim();
+                }
+
+                if (reader.TokenType == JsonTokenType.Number && reader.TryGetDecimal(out decimal num))
+                    return num.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                if (reader.TokenType == JsonTokenType.True) return "True";
+                if (reader.TokenType == JsonTokenType.False) return "False";
+
+                return "N/A";
+            }
+
+            public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
+            {
+                writer.WriteStringValue(string.IsNullOrWhiteSpace(value) ? "N/A" : value);
+            }
+        }
+
+        public class TolerantNullableIntConverter : JsonConverter<int?>
+        {
+            public override int? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                if (reader.TokenType == JsonTokenType.Null)
+                    return null;
+
+                if (reader.TokenType == JsonTokenType.Number)
+                {
+                    if (reader.TryGetInt32(out int intVal)) return intVal;
+                    if (reader.TryGetDouble(out double doubleVal)) return (int)doubleVal;
+                    return null;
+                }
+
+                if (reader.TokenType == JsonTokenType.String)
+                {
+                    string? str = reader.GetString();
+                    if (string.IsNullOrWhiteSpace(str)) return null;
+                    if (int.TryParse(str, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out int parsed))
+                        return parsed;
+                    if (decimal.TryParse(str, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal decParsed))
+                        return (int)decParsed;
+                }
+
+                return null;
+            }
+
+            public override void Write(Utf8JsonWriter writer, int? value, JsonSerializerOptions options)
+            {
+                if (value.HasValue) writer.WriteNumberValue(value.Value);
+                else writer.WriteNullValue();
+            }
+        }
+
+        public class TolerantNullableDecimalConverter : JsonConverter<decimal?>
+        {
+            public override decimal? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                if (reader.TokenType == JsonTokenType.Null)
+                    return null;
+
+                if (reader.TokenType == JsonTokenType.Number && reader.TryGetDecimal(out decimal decVal))
+                    return decVal;
+
+                if (reader.TokenType == JsonTokenType.String)
+                {
+                    string? str = reader.GetString();
+                    if (string.IsNullOrWhiteSpace(str)) return null;
+                    if (decimal.TryParse(str, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal parsed))
+                        return parsed;
+                }
+
+                return null;
+            }
+
+            public override void Write(Utf8JsonWriter writer, decimal? value, JsonSerializerOptions options)
+            {
+                if (value.HasValue) writer.WriteNumberValue(value.Value);
+                else writer.WriteNullValue();
+            }
+        }
+
+        public class TolerantNullableDateTimeConverter : JsonConverter<DateTime?>
+        {
+            public override DateTime? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                if (reader.TokenType == JsonTokenType.Null)
+                    return null;
+
+                if (reader.TokenType == JsonTokenType.String)
+                {
+                    string? str = reader.GetString();
+                    if (string.IsNullOrWhiteSpace(str)) return null;
+                    return DateTime.TryParse(str, out DateTime dt) ? dt : null;
+                }
+
+                return null;
+            }
+
+            public override void Write(Utf8JsonWriter writer, DateTime? value, JsonSerializerOptions options)
+            {
+                if (value.HasValue) writer.WriteStringValue(value.Value);
+                else writer.WriteNullValue();
+            }
+        }
+
 
     }
 }

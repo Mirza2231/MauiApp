@@ -11,6 +11,7 @@ public partial class HomeViewModel : ObservableObject
 {
     private readonly ISessionService _sessionService;
     private IDispatcherTimer? _clockTimer;
+    private readonly IApprovalNotificationService? _notificationService;
 
     [ObservableProperty]
     private string _userName = string.Empty;
@@ -44,14 +45,22 @@ public partial class HomeViewModel : ObservableObject
 
     public ObservableCollection<DashboardTile> Tiles { get; } = new();
 
-    public HomeViewModel(ISessionService sessionService)
+    public HomeViewModel(
+            ISessionService sessionService,
+            IApprovalNotificationService? notificationService = null)
     {
         _sessionService = sessionService;
+        _notificationService = notificationService;
         LoadUserProfile();
 
         UpdateDateTime();
         StartClock();
         LoadDashboardTiles();
+
+        if (_sessionService.IsLoggedIn)
+        {
+            _notificationService?.StartBackgroundSync();
+        }
     }
 
     public void LoadUserProfile()
@@ -155,6 +164,7 @@ public partial class HomeViewModel : ObservableObject
             return;
 
         StopClock();
+        _notificationService?.StopBackgroundSync();
         _sessionService.Clear();
         await Shell.Current.GoToAsync("//LoginPage");
     }

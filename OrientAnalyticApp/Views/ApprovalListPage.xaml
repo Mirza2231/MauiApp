@@ -430,8 +430,10 @@
                                  Command="{Binding RefreshCommand}"
                                  RefreshColor="#9C1D1F">
                             <CollectionView ItemsSource="{Binding FilteredItems}"
-                                        ItemSizingStrategy="MeasureFirstItem"
-                                        SelectionMode="None">
+                ItemSizingStrategy="MeasureFirstItem"
+                RemainingItemsThreshold="8"
+                RemainingItemsThresholdReachedCommand="{Binding LoadMoreItemsCommand}"
+                SelectionMode="None">
 
                                 <CollectionView.ItemsLayout>
                                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />

@@ -6,7 +6,7 @@
              x:Class="OrientAnalyticApp.Views.ApprovalListPage"
              x:DataType="vm:ApprovalListViewModel"
              Shell.NavBarIsVisible="False"
-             BackgroundColor="#9C1D1F">
+             BackgroundColor="{DynamicResource HeaderGradientEnd}">
 
     <ContentPage.Resources>
 
@@ -26,8 +26,9 @@
                 <Border VerticalOptions="Center"
                         HorizontalOptions="Fill"
                         MaximumWidthRequest="460"
-                        BackgroundColor="{StaticResource White}"
-                        StrokeThickness="0"
+                        BackgroundColor="{DynamicResource CardBackground}"
+                        Stroke="{DynamicResource BorderSubtle}"
+                        StrokeThickness="1"
                         StrokeShape="RoundRectangle 24"
                         Padding="20">
 
@@ -41,7 +42,7 @@
                                         <Label Text="{Binding SelectedItem.DocNo}"
                                                FontSize="13"
                                                FontAttributes="Bold"
-                                               TextColor="{StaticResource Primary}"
+                                               TextColor="{DynamicResource Primary}"
                                                LineBreakMode="TailTruncation"
                                                MaximumWidthRequest="200" />
                                         <Label Text="{Binding SelectedItem.Status}"
@@ -52,14 +53,14 @@
                                     <Label Text="{Binding SelectedItem.DisplayTitle}"
                                            FontSize="16"
                                            FontAttributes="Bold"
-                                           TextColor="#1A1D26" />
+                                           TextColor="{DynamicResource TextPrimary}" />
                                 </VerticalStackLayout>
 
                                 <Label Grid.Column="1"
                                        Text="✕"
                                        FontSize="18"
                                        FontAttributes="Bold"
-                                       TextColor="#5E667A"
+                                       TextColor="{DynamicResource TextSecondary}"
                                        Padding="8,4"
                                        VerticalOptions="Start">
                                     <Label.GestureRecognizers>
@@ -68,7 +69,7 @@
                                 </Label>
                             </Grid>
 
-                            <BoxView HeightRequest="1" Color="#E6EAF2" />
+                            <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" />
 
                             <!-- Metadata Grid -->
                             <Grid ColumnDefinitions="*, *"
@@ -77,64 +78,64 @@
                                   RowSpacing="10">
 
                                 <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
-                                    <Label Text="REQUESTED BY" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.SubmitByName}" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" />
+                                    <Label Text="REQUESTED BY" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.SubmitByName}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="2">
-                                    <Label Text="DEPARTMENT" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.DeptName}" FontSize="13" FontAttributes="Bold" TextColor="#1A1D26" />
+                                    <Label Text="DEPARTMENT" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.DeptName}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="2">
-                                    <Label Text="DATE" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.FormattedDocDate}" FontSize="13" TextColor="#1A1D26" />
+                                    <Label Text="DATE" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.FormattedDocDate}" FontSize="13" TextColor="{DynamicResource TextPrimary}" />
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
-                                    <Label Text="POOL / PROJECT" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.CostCenterDisplay}" FontSize="13" TextColor="#1A1D26" />
+                                    <Label Text="POOL / PROJECT" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.CostCenterDisplay}" FontSize="13" TextColor="{DynamicResource TextPrimary}" />
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Grid.Row="2" Grid.Column="0" Spacing="2">
-                                    <Label Text="VENDOR / SUPPLIER" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.SupplierDisplay}" FontSize="13" TextColor="#1A1D26" />
+                                    <Label Text="VENDOR / SUPPLIER" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.SupplierDisplay}" FontSize="13" TextColor="{DynamicResource TextPrimary}" />
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="2">
-                                    <Label Text="AMOUNT" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.FormattedAmount}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                                    <Label Text="AMOUNT" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.FormattedAmount}" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource Primary}" />
                                 </VerticalStackLayout>
                             </Grid>
 
                             <!-- Workflow Details Box -->
                             <Border Padding="12"
-                                    BackgroundColor="#F6F8FC"
-                                    Stroke="#E6EAF2"
+                                    BackgroundColor="{DynamicResource TileBackground}"
+                                    Stroke="{DynamicResource BorderSubtle}"
                                     StrokeThickness="1"
                                     StrokeShape="RoundRectangle 12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="WORKFLOW SUMMARY" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                    <Label Text="{Binding SelectedItem.LineItemsDisplay}" FontSize="12" TextColor="#1A1D26" LineHeight="1.3" />
+                                    <Label Text="WORKFLOW SUMMARY" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <Label Text="{Binding SelectedItem.LineItemsDisplay}" FontSize="12" TextColor="{DynamicResource TextPrimary}" LineHeight="1.3" />
                                 </VerticalStackLayout>
                             </Border>
 
                             <!-- Remarks -->
                             <VerticalStackLayout Spacing="2">
-                                <Label Text="REMARKS" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" />
-                                <Label Text="{Binding SelectedItem.RemarksDisplay}" FontSize="12" TextColor="#5E667A" />
+                                <Label Text="REMARKS" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                <Label Text="{Binding SelectedItem.RemarksDisplay}" FontSize="12" TextColor="{DynamicResource TextSecondary}" />
                             </VerticalStackLayout>
 
-                            <BoxView HeightRequest="1" Color="#E6EAF2" />
+                            <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" />
 
                             <!-- Action Buttons -->
                             <!-- Action Buttons -->
                             <VerticalStackLayout Spacing="10">
                                 <Button Text="OPEN PDF"
                                         Command="{Binding OpenPdfCommand}"
-                                        BackgroundColor="#F3F4F6"
-                                        TextColor="#1A1D26"
-                                        BorderColor="#D1D5DB"
+                                        BackgroundColor="{DynamicResource TileBackground}"
+                                        TextColor="{DynamicResource TextPrimary}"
+                                        BorderColor="{DynamicResource BorderSubtle}"
                                         BorderWidth="1"
                                         FontAttributes="Bold"
                                         FontSize="13"
@@ -149,7 +150,7 @@
                                             Text="REJECT"
                                             Command="{Binding RejectCommand}"
                                             BackgroundColor="#DC2626"
-                                            TextColor="{StaticResource White}"
+                                            TextColor="{DynamicResource TextOnPrimary}"
                                             FontAttributes="Bold"
                                             FontSize="13"
                                             HeightRequest="46"
@@ -159,7 +160,7 @@
                                             Text="APPROVED"
                                             Command="{Binding ApproveCommand}"
                                             BackgroundColor="#16A34A"
-                                            TextColor="{StaticResource White}"
+                                            TextColor="{DynamicResource TextOnPrimary}"
                                             FontAttributes="Bold"
                                             FontSize="13"
                                             HeightRequest="46"
@@ -183,7 +184,7 @@
                 <Border VerticalOptions="Fill"
                         HorizontalOptions="Fill"
                         MaximumWidthRequest="520"
-                        BackgroundColor="{StaticResource White}"
+                        BackgroundColor="#FFFFFF"
                         StrokeThickness="0"
                         StrokeShape="RoundRectangle 16"
                         Padding="0">
@@ -192,7 +193,7 @@
 
                         <!-- Top Crimson Document Header -->
                         <Grid Grid.Row="0"
-                              BackgroundColor="#9C1D1F"
+                              BackgroundColor="{DynamicResource HeaderGradientStart}"
                               Padding="16,14"
                               ColumnDefinitions="*, Auto">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
@@ -200,17 +201,17 @@
                                        FontSize="12"
                                        FontAttributes="Bold"
                                        CharacterSpacing="1"
-                                       TextColor="{StaticResource White}" />
+                                       TextColor="{DynamicResource TextOnPrimary}" />
                                 <Label Text="{Binding DocumentHeaderTitle}"
                                        FontSize="10"
-                                       TextColor="#F8D7D8" />
+                                       TextColor="{DynamicResource HeaderSubtitleText}" />
                             </VerticalStackLayout>
 
                             <Label Grid.Column="1"
                                    Text="✕ Close"
                                    FontSize="13"
                                    FontAttributes="Bold"
-                                   TextColor="{StaticResource White}"
+                                   TextColor="{DynamicResource TextOnPrimary}"
                                    VerticalOptions="Center"
                                    Padding="8,4">
                                 <Label.GestureRecognizers>
@@ -219,80 +220,39 @@
                             </Label>
                         </Grid>
 
-                        <!-- A4 Paper-Style Formatted Body -->
-                        <ScrollView Grid.Row="1" Padding="18,16">
-                            <VerticalStackLayout Spacing="14">
+                        <!-- Zoom Toolbar + Zoomable Rendered PDF Pages -->
+                        <!-- Zoom Toolbar + Zoomable Report WebView -->
+                        <Grid Grid.Row="1"
+                              RowDefinitions="Auto,*"
+                              HorizontalOptions="Fill"
+                              VerticalOptions="Fill">
+                            <HorizontalStackLayout Grid.Row="0"
+                                                   Spacing="8"
+                                                   Padding="12,8"
+                                                   BackgroundColor="#F3F4F6">
+                                <Button Text="+"
+                                        WidthRequest="44"
+                                        HeightRequest="34"
+                                        Padding="0"
+                                        Clicked="OnZoomInClicked" />
+                                <Button Text="-"
+                                        WidthRequest="44"
+                                        HeightRequest="34"
+                                        Padding="0"
+                                        Clicked="OnZoomOutClicked" />
+                                <Button Text="100%"
+                                        HeightRequest="34"
+                                        Padding="10,0"
+                                        Clicked="OnZoomResetClicked" />
+                            </HorizontalStackLayout>
 
-                                <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
-                                    <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                        <Label Text="{Binding SelectedItem.DocNo}"
-                                               FontSize="15"
-                                               FontAttributes="Bold"
-                                               TextColor="#9C1D1F" />
-                                        <Label Text="{Binding SelectedItem.DisplayTitle}"
-                                               FontSize="15"
-                                               FontAttributes="Bold"
-                                               TextColor="#1A1D26" />
-                                    </VerticalStackLayout>
-                                    <Border Grid.Column="1"
-                                            Padding="10,4"
-                                            Stroke="#E6EAF2"
-                                            StrokeThickness="1"
-                                            StrokeShape="RoundRectangle 6"
-                                            BackgroundColor="#F6F8FC"
-                                            VerticalOptions="Start">
-                                        <Label Text="{Binding SelectedItem.Status}"
-                                               FontSize="11"
-                                               FontAttributes="Bold"
-                                               TextColor="{Binding SelectedItem.StatusTextColor}" />
-                                    </Border>
-                                </Grid>
-
-                                <BoxView HeightRequest="1.5" Color="#9C1D1F" />
-
-                                <!-- Formal Key-Value Table -->
-                                <Border Stroke="#D1D5DB" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="12">
-                                    <Grid ColumnDefinitions="130, *"
-                                          RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto"
-                                          RowSpacing="8"
-                                          ColumnSpacing="8">
-
-                                        <Label Grid.Row="0" Grid.Column="0" Text="Requested By:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
-                                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding SelectedItem.SubmitByName}" FontSize="12" TextColor="#111827" />
-
-                                        <Label Grid.Row="1" Grid.Column="0" Text="Department:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
-                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding SelectedItem.DeptName}" FontSize="12" TextColor="#111827" />
-
-                                        <Label Grid.Row="2" Grid.Column="0" Text="Date:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
-                                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding SelectedItem.FormattedDocDate}" FontSize="12" TextColor="#111827" />
-
-                                        <Label Grid.Row="3" Grid.Column="0" Text="Pool / Project:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
-                                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding SelectedItem.CostCenterDisplay}" FontSize="12" TextColor="#111827" />
-
-                                        <Label Grid.Row="4" Grid.Column="0" Text="Vendor:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
-                                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding SelectedItem.SupplierDisplay}" FontSize="12" TextColor="#111827" />
-
-                                        <Label Grid.Row="5" Grid.Column="0" Text="Total Amount:" FontSize="12" FontAttributes="Bold" TextColor="#4B5563" />
-                                        <Label Grid.Row="5" Grid.Column="1" Text="{Binding SelectedItem.FormattedAmount}" FontSize="13" FontAttributes="Bold" TextColor="#9C1D1F" />
-                                    </Grid>
-                                </Border>
-
-                                <!-- Workflow Summary Section -->
-                                <VerticalStackLayout Spacing="6">
-                                    <Label Text="WORKFLOW SUMMARY" FontSize="11" FontAttributes="Bold" TextColor="#4B5563" />
-                                    <Border Stroke="#D1D5DB" StrokeThickness="1" BackgroundColor="#F9FAFB" StrokeShape="RoundRectangle 8" Padding="12">
-                                        <Label Text="{Binding SelectedItem.LineItemsDisplay}" FontSize="12" TextColor="#111827" LineHeight="1.35" />
-                                    </Border>
-                                </VerticalStackLayout>
-
-                                <!-- Remarks Section -->
-                                <VerticalStackLayout Spacing="4">
-                                    <Label Text="REMARKS / COMMENTS" FontSize="11" FontAttributes="Bold" TextColor="#4B5563" />
-                                    <Label Text="{Binding SelectedItem.RemarksDisplay}" FontSize="12" TextColor="#374151" />
-                                </VerticalStackLayout>
-
-                            </VerticalStackLayout>
-                        </ScrollView>
+                            <WebView Grid.Row="1"
+                                     x:Name="ReportPreviewWebView"
+                                     MinimumHeightRequest="260"
+                                     BackgroundColor="White"
+                                     HorizontalOptions="Fill"
+                                     VerticalOptions="Fill" />
+                        </Grid>
 
                         <!-- Bottom Bar: Back + Native Android Print/PDF Preview -->
                         <Grid Grid.Row="2" Padding="16,12" BackgroundColor="#F6F8FC" ColumnDefinitions="*, *" ColumnSpacing="10">
@@ -309,8 +269,8 @@
                             <Button Grid.Column="1"
                                     Text="PRINT / SAVE PDF"
                                     Clicked="OnPrintDocumentClicked"
-                                    BackgroundColor="#9C1D1F"
-                                    TextColor="{StaticResource White}"
+                                    BackgroundColor="{DynamicResource Primary}"
+                                    TextColor="{DynamicResource TextOnPrimary}"
                                     FontAttributes="Bold"
                                     FontSize="12"
                                     HeightRequest="42"
@@ -321,12 +281,17 @@
                 </Border>
             </Grid>
         </ControlTemplate>
-
     </ContentPage.Resources>
 
     <Grid>
         <!-- MAIN SCREEN CONTENT -->
         <Grid RowDefinitions="Auto, *">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="{DynamicResource HeaderGradientStart}" Offset="0.0" />
+                    <GradientStop Color="{DynamicResource HeaderGradientEnd}" Offset="1.0" />
+                </LinearGradientBrush>
+            </Grid.Background>
 
             <!-- 1. Crimson Header with Back Button -->
             <Grid Grid.Row="0"
@@ -352,7 +317,7 @@
                         <Label Text="Back"
                                FontSize="13"
                                FontAttributes="Bold"
-                               TextColor="{StaticResource White}"
+                               TextColor="{DynamicResource TextOnPrimary}"
                                VerticalOptions="Center" />
                     </HorizontalStackLayout>
                 </Border>
@@ -363,36 +328,36 @@
                     <Label Text="{Binding PageTitle}"
                            FontSize="18"
                            FontAttributes="Bold"
-                           TextColor="{StaticResource White}"
+                           TextColor="{DynamicResource TextOnPrimary}"
                            LineBreakMode="TailTruncation" />
                     <Label Text="{Binding QueueSubtitle}"
                            FontSize="11"
-                           TextColor="#F8D7D8" />
+                           TextColor="{DynamicResource HeaderSubtitleText}" />
                 </VerticalStackLayout>
 
                 <Border Grid.Column="2"
                         Padding="10,6"
                         StrokeThickness="0"
                         StrokeShape="RoundRectangle 12"
-                        BackgroundColor="{StaticResource White}"
+                        BackgroundColor="{DynamicResource IconBoxBackground}"
                         VerticalOptions="Center">
                     <Label Text="{Binding CountBadgeText}"
                            FontSize="11"
                            FontAttributes="Bold"
-                           TextColor="{StaticResource Primary}" />
+                           TextColor="{DynamicResource Primary}" />
                 </Border>
             </Grid>
 
             <!-- 2. Curved White Bottom Sheet -->
             <Border Grid.Row="1"
-                    BackgroundColor="{StaticResource White}"
+                    BackgroundColor="{DynamicResource SheetBackground}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 30,30,0,0"
                     Padding="14,18,14,0">
 
                 <!-- 2. Curved White Bottom Sheet -->
                 <Border Grid.Row="1"
-                    BackgroundColor="{StaticResource White}"
+                    BackgroundColor="{DynamicResource SheetBackground}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 30,30,0,0"
                     Padding="14,18,14,0">
@@ -403,14 +368,14 @@
                         <Border Grid.Row="0"
                             Margin="2,0,2,10"
                             Padding="12,2"
-                            BackgroundColor="#F6F8FC"
-                            Stroke="#E6EAF2"
+                            BackgroundColor="{DynamicResource TileBackground}"
+                            Stroke="{DynamicResource BorderSubtle}"
                             StrokeThickness="1"
                             StrokeShape="RoundRectangle 12">
                             <Entry Placeholder="Search by Doc No, Name, Dept, or Vendor..."
-                               PlaceholderColor="#9CA3AF"
+                               PlaceholderColor="{DynamicResource TextSecondary}"
                                Text="{Binding SearchText}"
-                               TextColor="#1A1D26"
+                               TextColor="{DynamicResource TextPrimary}"
                                FontSize="13"
                                ClearButtonVisibility="WhileEditing" />
                         </Border>
@@ -421,14 +386,14 @@
                            FontSize="11"
                            FontAttributes="Bold"
                            CharacterSpacing="1.2"
-                           TextColor="#6B7280"
+                           TextColor="{DynamicResource TextSecondary}"
                            Margin="6,0,6,8" />
 
                         <!-- Pull-to-Refresh + Virtualized CollectionView -->
                         <RefreshView Grid.Row="2"
                                  IsRefreshing="{Binding IsRefreshing}"
                                  Command="{Binding RefreshCommand}"
-                                 RefreshColor="#9C1D1F">
+                                 RefreshColor="{DynamicResource Primary}">
                             <CollectionView ItemsSource="{Binding FilteredItems}"
                 ItemSizingStrategy="MeasureFirstItem"
                 RemainingItemsThreshold="8"
@@ -448,11 +413,11 @@
                                         <Label Text="{Binding EmptyMessage}"
                                            FontSize="16"
                                            FontAttributes="Bold"
-                                           TextColor="#1A1D26"
+                                           TextColor="{DynamicResource TextPrimary}"
                                            HorizontalTextAlignment="Center" />
                                         <Label Text="Pull down to refresh or check another category."
                                            FontSize="12"
-                                           TextColor="#5E667A"
+                                           TextColor="{DynamicResource TextSecondary}"
                                            HorizontalTextAlignment="Center" />
                                     </VerticalStackLayout>
                                 </CollectionView.EmptyView>
@@ -460,8 +425,8 @@
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="models:ApprovalWorkFlowItem">
                                         <Border Padding="14,12"
-                                            BackgroundColor="#F6F8FC"
-                                            Stroke="#E6EAF2"
+                                            BackgroundColor="{DynamicResource TileBackground}"
+                                            Stroke="{DynamicResource BorderSubtle}"
                                             StrokeThickness="1"
                                             StrokeShape="RoundRectangle 16">
 
@@ -475,7 +440,7 @@
                                                         <Label Text="{Binding DocNo}"
                                                            FontSize="12"
                                                            FontAttributes="Bold"
-                                                           TextColor="{StaticResource Primary}"
+                                                           TextColor="{DynamicResource Primary}"
                                                            LineBreakMode="TailTruncation"
                                                            MaximumWidthRequest="150" />
                                                         <Label Text="{Binding Status}"
@@ -487,27 +452,27 @@
                                                     <Label Text="{Binding DisplayTitle}"
                                                        FontSize="14"
                                                        FontAttributes="Bold"
-                                                       TextColor="#1A1D26"
+                                                       TextColor="{DynamicResource TextPrimary}"
                                                        MaxLines="2"
                                                        LineBreakMode="TailTruncation" />
 
                                                     <Label Text="{Binding RequesterDeptLine}"
                                                        FontSize="12"
-                                                       TextColor="#5E667A"
+                                                       TextColor="{DynamicResource TextSecondary}"
                                                        MaxLines="1"
                                                        LineBreakMode="TailTruncation" />
 
                                                     <Label Text="{Binding AmountDateLine}"
                                                        FontSize="12"
                                                        FontAttributes="Bold"
-                                                       TextColor="#1A1D26" />
+                                                       TextColor="{DynamicResource TextPrimary}" />
                                                 </VerticalStackLayout>
 
                                                 <Border Grid.Column="1"
                                                     Padding="14,10"
                                                     StrokeThickness="0"
                                                     StrokeShape="RoundRectangle 10"
-                                                    BackgroundColor="{StaticResource Primary}"
+                                                    BackgroundColor="{DynamicResource Primary}"
                                                     VerticalOptions="Center">
                                                     <Border.GestureRecognizers>
                                                         <TapGestureRecognizer
@@ -517,7 +482,7 @@
                                                     <Label Text="Details"
                                                        FontSize="12"
                                                        FontAttributes="Bold"
-                                                       TextColor="{StaticResource White}"
+                                                       TextColor="{DynamicResource TextOnPrimary}"
                                                        VerticalOptions="Center"
                                                        HorizontalOptions="Center" />
                                                 </Border>
@@ -532,20 +497,20 @@
                         <!-- Live Loader Overlay while rows load -->
                         <Grid Grid.Row="2"
                           IsVisible="{Binding IsLoading}"
-                          BackgroundColor="{StaticResource White}">
+                          BackgroundColor="{DynamicResource SheetBackground}">
                             <VerticalStackLayout VerticalOptions="Center"
                                              HorizontalOptions="Center"
                                              Spacing="12">
                                 <Grid WidthRequest="38" HeightRequest="38" HorizontalOptions="Center">
                                     <ActivityIndicator IsRunning="True"
-                                                   Color="{StaticResource Primary}"
+                                                   Color="{DynamicResource Primary}"
                                                    HorizontalOptions="Fill"
                                                    VerticalOptions="Fill" />
                                 </Grid>
                                 <Label Text="Loading records..."
                                    FontSize="13"
                                    FontAttributes="Bold"
-                                   TextColor="#1A1D26"
+                                   TextColor="{DynamicResource TextPrimary}"
                                    HorizontalOptions="Center" />
                             </VerticalStackLayout>
                         </Grid>
@@ -558,28 +523,33 @@
         <ContentView x:Name="ModalHost"
                      IsVisible="{Binding IsDetailsModalVisible}" />
 
-        <!-- LAZY DOCUMENT PREVIEW HOST -->
         <ContentView x:Name="DocumentHost"
-                     IsVisible="{Binding IsDocumentPreviewVisible}" />
+                     IsVisible="{Binding IsDocumentPreviewVisible}"
+                     HorizontalOptions="Fill"
+                     VerticalOptions="Fill"
+                     InputTransparent="False"
+                     ZIndex="25" />
+
         <!-- DETAILS OPENING LOADER OVERLAY -->
         <Grid IsVisible="{Binding IsOpeningDetails}"
               BackgroundColor="#66000000"
-              InputTransparent="False">
+              InputTransparent="False"
+              ZIndex="30">
             <Border Padding="20,16"
-                    BackgroundColor="{StaticResource White}"
+                    BackgroundColor="{DynamicResource CardBackground}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 16"
                     HorizontalOptions="Center"
                     VerticalOptions="Center">
                 <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
                     <ActivityIndicator IsRunning="True"
-                                       Color="#9C1D1F"
+                                       Color="{DynamicResource Primary}"
                                        WidthRequest="34"
                                        HeightRequest="34" />
                     <Label Text="Loading details..."
                            FontSize="12"
                            FontAttributes="Bold"
-                           TextColor="#1A1D26" />
+                           TextColor="{DynamicResource TextPrimary}" />
                 </VerticalStackLayout>
             </Border>
         </Grid>

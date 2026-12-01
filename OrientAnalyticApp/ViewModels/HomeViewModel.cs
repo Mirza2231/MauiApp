@@ -12,6 +12,16 @@ public partial class HomeViewModel : ObservableObject
     private readonly ISessionService _sessionService;
     private IDispatcherTimer? _clockTimer;
     private readonly IApprovalNotificationService? _notificationService;
+    private readonly IThemeService _themeService;
+
+
+    [ObservableProperty]
+    private bool _isThemePickerOpen;
+
+    [ObservableProperty]
+    private string _selectedThemeKey = ThemeService.CrimsonKey;
+
+    public IReadOnlyList<AppThemeOption> AvailableThemes => _themeService.AvailableThemes;
 
     [ObservableProperty]
     private string _userName = string.Empty;
@@ -47,10 +57,13 @@ public partial class HomeViewModel : ObservableObject
 
     public HomeViewModel(
             ISessionService sessionService,
+            IThemeService themeService,
             IApprovalNotificationService? notificationService = null)
     {
         _sessionService = sessionService;
+        _themeService = themeService;
         _notificationService = notificationService;
+        SelectedThemeKey = _themeService.CurrentThemeKey;
         LoadUserProfile();
 
         UpdateDateTime();
@@ -187,5 +200,29 @@ public partial class HomeViewModel : ObservableObject
         {
             IsNavigating = false;
         }
+    }
+
+    [RelayCommand]
+    private void OpenThemePicker()
+    {
+        SelectedThemeKey = _themeService.CurrentThemeKey;
+        IsThemePickerOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseThemePicker()
+    {
+        IsThemePickerOpen = false;
+    }
+
+    [RelayCommand]
+    private void SelectTheme(string? themeKey)
+    {
+        if (string.IsNullOrWhiteSpace(themeKey))
+            return;
+
+        _themeService.ApplyTheme(themeKey);
+        SelectedThemeKey = _themeService.CurrentThemeKey;
+        IsThemePickerOpen = false;
     }
 }

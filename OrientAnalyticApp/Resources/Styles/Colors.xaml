@@ -10,6 +10,14 @@
     <Color x:Key="PrimaryDarkText">#FFFFFF</Color>
     <Color x:Key="PrimaryLight">#FBEAEA</Color>
 
+    <!-- Dynamic Theme Gradient & Surface Tokens -->
+    <Color x:Key="HeaderGradientStart">#9C1D1F</Color>
+    <Color x:Key="HeaderGradientEnd">#4A090B</Color>
+    <Color x:Key="HeaderSubtitleText">#F8D7D8</Color>
+    <Color x:Key="SheetBackground">#FFFFFF</Color>
+    <Color x:Key="TileBackground">#F6F8FC</Color>
+    <Color x:Key="IconBoxBackground">#FFFFFF</Color>
+
     <!-- Custom App Surface & Typography Colors -->
     <Color x:Key="PageBackground">#F1F3F9</Color>
     <Color x:Key="CardBackground">#FFFFFF</Color>

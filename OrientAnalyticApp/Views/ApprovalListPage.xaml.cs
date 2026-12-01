@@ -1,5 +1,8 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Net;
+using OrientAnalyticApp.Models;
+using OrientAnalyticApp.Services;
 using OrientAnalyticApp.ViewModels;
 
 namespace OrientAnalyticApp.Views;
@@ -7,17 +10,26 @@ namespace OrientAnalyticApp.Views;
 public partial class ApprovalListPage : ContentPage
 {
     private readonly ApprovalListViewModel _viewModel;
+    private readonly IPoReportService? _poReportService;
+    private readonly IPrReportService? _prReportService;
     private bool _modalInflated;
     private bool _docPreviewInflated;
+    private double _previewZoom = 1.0;
+    private string? _pendingPreviewHtml;
 
 #if ANDROID
     private Android.Webkit.WebView? _activePrintWebView;
 #endif
 
-    public ApprovalListPage(ApprovalListViewModel viewModel)
+    public ApprovalListPage(
+        ApprovalListViewModel viewModel,
+        IPoReportService? poReportService = null,
+        IPrReportService? prReportService = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _poReportService = poReportService;
+        _prReportService = prReportService;
         BindingContext = viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
@@ -40,50 +52,233 @@ public partial class ApprovalListPage : ContentPage
             _modalInflated = true;
         }
         else if (e.PropertyName == nameof(ApprovalListViewModel.IsDocumentPreviewVisible) &&
-                 _viewModel.IsDocumentPreviewVisible &&
-                 !_docPreviewInflated)
+                 _viewModel.IsDocumentPreviewVisible)
         {
-            DocumentHost.ControlTemplate = (ControlTemplate)Resources["DocumentPreviewTemplate"];
-            _docPreviewInflated = true;
+            EnsureDocumentPreviewInflated();
+            ApplyPendingHtmlToPreview();
         }
     }
 
-    private void OnPrintDocumentClicked(object? sender, EventArgs e)
+    private async void EnsureDocumentPreviewInflated()
+    {
+        if (_docPreviewInflated)
+            return;
+
+        DocumentHost.ControlTemplate = (ControlTemplate)Resources["DocumentPreviewTemplate"];
+        _docPreviewInflated = true;
+    }
+
+    private WebView? GetPreviewWebView()
+    {
+        if (!_docPreviewInflated)
+            return null;
+
+        if (DocumentHost.Content is Element contentRoot &&
+            contentRoot.FindByName("ReportPreviewWebView") is WebView namedWebView)
+        {
+            return namedWebView;
+        }
+
+        return FindFirstChild<WebView>(DocumentHost);
+    }
+
+    private static T? FindFirstChild<T>(Element parent) where T : Element
+    {
+        if (parent is T match)
+            return match;
+
+        if (parent is IVisualTreeElement visualElement)
+        {
+            foreach (var child in visualElement.GetVisualChildren())
+            {
+                if (child is Element childElement)
+                {
+                    var found = FindFirstChild<T>(childElement);
+                    if (found is not null)
+                        return found;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private void SetReportHtmlInPreview(string html)
+    {
+        _previewZoom = 1.0;
+        _pendingPreviewHtml = html;
+        _viewModel.IsDocumentPreviewVisible = true;
+        EnsureDocumentPreviewInflated();
+        ApplyPendingHtmlToPreview();
+    }
+
+    private void ApplyPendingHtmlToPreview()
+    {
+        if (string.IsNullOrEmpty(_pendingPreviewHtml))
+        {
+            if (_viewModel.SelectedItem is null)
+                return;
+
+            _ = LoadAndShowSelectedItemReportAsync();
+            return;
+        }
+
+        string htmlToLoad = _pendingPreviewHtml;
+
+        Dispatcher.Dispatch(async () =>
+        {
+            var webView = GetPreviewWebView();
+            if (webView is null)
+            {
+                await Task.Delay(80);
+                webView = GetPreviewWebView();
+            }
+
+            if (webView is null)
+                return;
+
+            webView.Scale = 1.0;
+            webView.Source = null;
+            webView.Source = new HtmlWebViewSource { Html = htmlToLoad };
+        });
+    }
+
+    private async Task LoadAndShowSelectedItemReportAsync()
     {
         var item = _viewModel.SelectedItem;
         if (item is null)
             return;
 
+        try
+        {
+            _viewModel.IsOpeningDetails = true;
+            string html = await BuildReportHtmlAsync(item);
+            SetReportHtmlInPreview(html);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Report Error", ex.Message, "OK");
+        }
+        finally
+        {
+            _viewModel.IsOpeningDetails = false;
+        }
+    }
+
+    private async void OnZoomInClicked(object? sender, EventArgs e)
+    {
+        _previewZoom = Math.Min(3.0, Math.Round(_previewZoom + 0.2, 2));
+        await ApplyPreviewZoomAsync();
+    }
+
+    private async void OnZoomOutClicked(object? sender, EventArgs e)
+    {
+        _previewZoom = Math.Max(0.6, Math.Round(_previewZoom - 0.2, 2));
+        await ApplyPreviewZoomAsync();
+    }
+
+    private async void OnZoomResetClicked(object? sender, EventArgs e)
+    {
+        _previewZoom = 1.0;
+        await ApplyPreviewZoomAsync();
+    }
+
+    private async Task ApplyPreviewZoomAsync()
+    {
+        var webView = GetPreviewWebView();
+        if (webView is null)
+            return;
+
+        string zoomValue = _previewZoom.ToString("0.0#", CultureInfo.InvariantCulture);
+        string js = $@"
+            (function() {{
+                document.body.style.zoom = '{zoomValue}';
+                document.body.style.transformOrigin = 'top left';
+            }})();";
+
+        try
+        {
+            await webView.EvaluateJavaScriptAsync(js);
+        }
+        catch
+        {
+            webView.Scale = _previewZoom;
+        }
+    }
+
+
+    private async Task<string> BuildReportHtmlAsync(ApprovalWorkFlowItem item)
+    {
+        string html = string.Empty;
+        string docType = item.Doctype?.Trim() ?? string.Empty;
+        bool isPo = string.Equals(docType, "PO", StringComparison.OrdinalIgnoreCase);
+        bool isPr = string.Equals(docType, "PR", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(docType, "PURCHREQ", StringComparison.OrdinalIgnoreCase);
+
+        if (isPo && _poReportService is not null)
+        {
+            var report = await _poReportService.LoadPoReportAsync(item.DocNo);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+        else if (isPr && _prReportService is not null)
+        {
+            var report = await _prReportService.LoadPrReportAsync(item.DocNo);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+
+        if (!string.IsNullOrWhiteSpace(html))
+            return html;
+
+        string docTypeLabel = string.IsNullOrWhiteSpace(item.Doctype) ? "Approval" : item.Doctype;
+        string summaryHtml = WebUtility.HtmlEncode(item.LineItemsDisplay ?? string.Empty).Replace("\n", "<br/>");
+
+        return $@"
+        <html><body style='font-family:sans-serif;padding:24px;'>
+            <h2 style='color:#9C1D1F;margin-bottom:4px;'>Orient Energy Systems</h2>
+            <p style='color:#555;margin-top:0;'>{WebUtility.HtmlEncode(docTypeLabel)} Document — {WebUtility.HtmlEncode(item.DocNo)} ({WebUtility.HtmlEncode(item.Status)})</p>
+            <hr style='border:1px solid #9C1D1F;'/>
+            <h3>{WebUtility.HtmlEncode(item.DisplayTitle)}</h3>
+            <table border='1' cellpadding='8' cellspacing='0' style='width:100%;border-collapse:collapse;font-size:13px;'>
+                <tr><td><b>Requested By</b></td><td>{WebUtility.HtmlEncode(item.SubmitByName)}</td></tr>
+                <tr><td><b>Department</b></td><td>{WebUtility.HtmlEncode(item.DeptName)}</td></tr>
+                <tr><td><b>Date</b></td><td>{WebUtility.HtmlEncode(item.FormattedDocDate)}</td></tr>
+                <tr><td><b>Pool / Project</b></td><td>{WebUtility.HtmlEncode(item.CostCenterDisplay)}</td></tr>
+                <tr><td><b>Vendor / Supplier</b></td><td>{WebUtility.HtmlEncode(item.SupplierDisplay)}</td></tr>
+                <tr><td><b>Total Amount</b></td><td><b>{WebUtility.HtmlEncode(item.FormattedAmount)}</b></td></tr>
+            </table>
+            <h4>Workflow Summary</h4>
+            <p>{summaryHtml}</p>
+            <h4>Remarks</h4>
+            <p>{WebUtility.HtmlEncode(item.RemarksDisplay)}</p>
+        </body></html>";
+    }
+    private async void OnPrintDocumentClicked(object? sender, EventArgs e)
+    {
+        var item = _viewModel.SelectedItem;
+        if (item is null)
+            return;
+
+        try
+        {
+            _viewModel.IsOpeningDetails = true;
+            string html = await BuildReportHtmlAsync(item);
+            SetReportHtmlInPreview(html);
+
 #if ANDROID
         var context = Platform.CurrentActivity ?? Android.App.Application.Context;
         _activePrintWebView = new Android.Webkit.WebView(context);
-
-        string docTypeLabel = string.IsNullOrWhiteSpace(item.Doctype) ? "Approval" : item.Doctype;
-        string summaryHtml = WebUtility.HtmlEncode(item.LineItemsDisplay).Replace("\n", "<br/>");
-
-        string html = $@"
-            <html><body style='font-family:sans-serif;padding:24px;'>
-                <h2 style='color:#9C1D1F;margin-bottom:4px;'>Orient Energy Systems</h2>
-                <p style='color:#555;margin-top:0;'>{WebUtility.HtmlEncode(docTypeLabel)} Document — {WebUtility.HtmlEncode(item.DocNo)} ({WebUtility.HtmlEncode(item.Status)})</p>
-                <hr style='border:1px solid #9C1D1F;'/>
-                <h3>{WebUtility.HtmlEncode(item.DisplayTitle)}</h3>
-                <table border='1' cellpadding='8' cellspacing='0' style='width:100%;border-collapse:collapse;font-size:13px;'>
-                    <tr><td><b>Requested By</b></td><td>{WebUtility.HtmlEncode(item.SubmitByName)}</td></tr>
-                    <tr><td><b>Department</b></td><td>{WebUtility.HtmlEncode(item.DeptName)}</td></tr>
-                    <tr><td><b>Date</b></td><td>{WebUtility.HtmlEncode(item.FormattedDocDate)}</td></tr>
-                    <tr><td><b>Pool / Project</b></td><td>{WebUtility.HtmlEncode(item.CostCenterDisplay)}</td></tr>
-                    <tr><td><b>Vendor / Supplier</b></td><td>{WebUtility.HtmlEncode(item.SupplierDisplay)}</td></tr>
-                    <tr><td><b>Total Amount</b></td><td><b>{WebUtility.HtmlEncode(item.FormattedAmount)}</b></td></tr>
-                </table>
-                <h4>Workflow Summary</h4>
-                <p>{summaryHtml}</p>
-                <h4>Remarks</h4>
-                <p>{WebUtility.HtmlEncode(item.RemarksDisplay)}</p>
-            </body></html>";
-
         _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
         _activePrintWebView.LoadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
 #endif
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Report Error", ex.Message, "OK");
+        }
+        finally
+        {
+            _viewModel.IsOpeningDetails = false;
+        }
     }
 
 #if ANDROID

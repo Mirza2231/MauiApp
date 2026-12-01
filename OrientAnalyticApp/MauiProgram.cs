@@ -29,6 +29,10 @@ public static class MauiProgram
 #endif
         // Services
         builder.Services.AddSingleton<ISessionService, SessionService>();
+        builder.Services.AddSingleton<IThemeService, ThemeService>();
+        builder.Services.AddSingleton(_ => new HttpClient());
+        builder.Services.AddTransient<IPoReportService, PoReportService>();
+        builder.Services.AddTransient<IPrReportService, PrReportService>();
         builder.Services.AddSingleton<AppShell>();
 
         // ViewModels & Views
@@ -38,6 +42,19 @@ public static class MauiProgram
         builder.Services.AddSingleton<HomePage>();
         builder.Services.AddTransient<ApprovalListViewModel>();
         builder.Services.AddTransient<ApprovalListPage>();
+
+        Microsoft.Maui.Handlers.WebViewHandler.Mapper.AppendToMapping("EnablePinchZoom", (handler, view) =>
+        {
+#if ANDROID
+    var settings = handler.PlatformView.Settings;
+    settings.BuiltInZoomControls = true;
+    settings.DisplayZoomControls = false;
+    settings.SetSupportZoom(true);
+    settings.UseWideViewPort = true;
+    settings.LoadWithOverviewMode = true;
+#endif
+        });
+
 #if ANDROID
         builder.Services.AddSingleton<IApprovalNotificationService, OrientAnalyticApp.Platforms.Android.AndroidApprovalNotificationService>();
 #endif

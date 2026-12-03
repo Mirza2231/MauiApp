@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="OrientAnalyticApp.Views.SplashPage"
+             x:Name="SplashRoot"
+             BackgroundColor="#fff"
+             NavigationPage.HasNavigationBar="False"
+             Shell.NavBarIsVisible="False">
+
+    <Grid>
+        <!-- Stage 1 & 2: Centered Logo + Brand Title -->
+        <VerticalStackLayout VerticalOptions="Center"
+                             HorizontalOptions="Center"
+                             Padding="28"
+                             Spacing="18">
+            <Image x:Name="LogoImage"
+                   Source="oes_logo.png"
+                   WidthRequest="190"
+                   HeightRequest="190"
+                   Aspect="AspectFit"
+                   Opacity="0"
+                   Scale="0.82"
+                   HorizontalOptions="Center" />
+
+            <VerticalStackLayout x:Name="BrandTextGroup"
+                                 Spacing="4"
+                                 Opacity="0"
+                                 TranslationY="14"
+                                 HorizontalOptions="Center">
+                <Label Text="Orient Analytic App"
+                       TextColor="#9C1D1F"
+                       FontSize="26"
+                       FontAttributes="Bold"
+                       HorizontalTextAlignment="Center" />
+
+                <BoxView HeightRequest="2"
+                         WidthRequest="64"
+                         Color="#F3D5D5"
+                         HorizontalOptions="Center"
+                         Opacity="0.85" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

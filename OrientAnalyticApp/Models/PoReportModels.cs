@@ -12,6 +12,9 @@ public sealed class PoReportResponse
 
     [JsonPropertyName("data")]
     public List<PoReportRow> Data { get; set; } = new();
+
+    [JsonPropertyName("PRDATA")]
+    public List<PrReportRow> PrData { get; set; } = new();
 }
 
 public sealed class PoReportRow

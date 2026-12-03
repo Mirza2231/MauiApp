@@ -45,8 +45,26 @@ public sealed class PoReportService : IPoReportService
             throw new InvalidOperationException($"Failed to load PO report data for {cleanPo}.");
 
         var rows = response.Data ?? new List<PoReportRow>();
+        var prRows = response.PrData ?? new List<PrReportRow>();
+
         var (foundRdlc, rdlcFields, logoDataUri) = await TryReadPoRdlcAsync(ct);
-        string html = BuildPoReportHtml(cleanPo, rows, foundRdlc, rdlcFields, logoDataUri);
+
+        string? linkedPrHtmlSection = null;
+        if (prRows.Count > 0)
+        {
+            var (foundPrRdlc, prLogoUri) = await PrReportService.TryReadPrRdlcPublicAsync(ct);
+            string prId = prRows.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.PurchReqId))?.PurchReqId
+                          ?? rows.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.PurchReqId))?.PurchReqId
+                          ?? cleanPo;
+
+            linkedPrHtmlSection = PrReportService.BuildPrReportBodyHtml(
+                prId,
+                prRows,
+                foundPrRdlc,
+                prLogoUri ?? logoDataUri);
+        }
+
+        string html = BuildPoReportHtml(cleanPo, rows, foundRdlc, rdlcFields, logoDataUri, linkedPrHtmlSection);
 
         return new PoReportResult
         {
@@ -84,13 +102,12 @@ public sealed class PoReportService : IPoReportService
                             fields.Add(name);
                     }
 
-                    // Apply here: extract <EmbeddedImage Name="OESLogo"> using the RDLC namespace
                     var emb = doc.Descendants(ns + "EmbeddedImage")
                         .FirstOrDefault(e => string.Equals(e.Attribute("Name")?.Value, "OESLogo", StringComparison.OrdinalIgnoreCase));
 
                     if (emb is not null)
                     {
-                        string mimeType = emb.Element(ns + "MIMEType")?.Value?.Trim();
+                        string mimeType = emb.Element(ns + "MIMEType")?.Value?.Trim() ?? "image/jpeg";
                         if (string.IsNullOrWhiteSpace(mimeType))
                             mimeType = "image/jpeg";
 
@@ -116,11 +133,12 @@ public sealed class PoReportService : IPoReportService
     }
 
     private static string BuildPoReportHtml(
-            string purchId,
-            List<PoReportRow> rows,
-            bool foundRdlc,
-            List<string> rdlcFields,
-            string? logoDataUri)
+        string purchId,
+        List<PoReportRow> rows,
+        bool foundRdlc,
+        List<string> rdlcFields,
+        string? logoDataUri,
+        string? linkedPrHtmlSection)
     {
         var poRows = rows
             .Where(r => string.Equals(r.Section?.Trim(), "PURCHORDER", StringComparison.OrdinalIgnoreCase))
@@ -207,6 +225,10 @@ public sealed class PoReportService : IPoReportService
             ? string.Empty
             : $"<img src='{logoDataUri}' style='max-height:52px;width:auto;display:block;margin-bottom:6px;' />";
 
+        string linkedPrHtml = string.IsNullOrWhiteSpace(linkedPrHtmlSection)
+            ? string.Empty
+            : $"<div class='pr-page-break'>{linkedPrHtmlSection}</div>";
+
         return $@"
 <!DOCTYPE html>
 <html>
@@ -214,9 +236,12 @@ public sealed class PoReportService : IPoReportService
 <meta charset='utf-8' />
 <style>
   body {{ font-family: Calibri, Arial, sans-serif; padding: 14px; color: #111827; font-size: 11px; }}
+  .hdr-row {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }}
   .brand {{ font-size: 18px; font-weight: bold; color: #111827; margin-bottom: 4px; }}
+  .local-import {{ font-size: 10px; font-weight: bold; text-align: right; }}
   .submeta {{ font-size: 10px; color: #6B7280; margin-bottom: 8px; }}
   .banner {{ background: #800000; color: #FFFFFF; font-weight: bold; text-align: center; padding: 5px 8px; font-size: 12px; }}
+  .org-line {{ text-align: center; padding: 5px 4px; font-size: 10px; }}
   .sec-bar {{ background: #800000; color: #FFFFFF; font-weight: bold; padding: 4px 8px; font-size: 11px; margin-top: 10px; }}
   .sec-bar-center {{ text-align: center; }}
   .center-info {{ text-align: center; padding: 5px 4px; font-size: 11px; }}
@@ -226,6 +251,9 @@ public sealed class PoReportService : IPoReportService
   .lbl {{ font-weight: bold; background: #F9FAFB; width: 16%; }}
   .tot-row td {{ font-weight: bold; background: #F9FAFB; }}
   .footer {{ margin-top: 14px; text-align: center; font-size: 10px; font-weight: bold; border-top: 1px solid #D1D5DB; padding-top: 6px; }}
+  .pr-page-break {{ page-break-before: always; break-before: page; margin-top: 24px; font-size: 10px; }}
+  .pr-page-break th, .pr-page-break td {{ padding: 3px 4px; }}
+  .pr-page-break .footer {{ border-top: 1px dotted #374151; font-size: 9px; }}
 </style>
 </head>
 <body>
@@ -339,6 +367,7 @@ public sealed class PoReportService : IPoReportService
   {approvalsHtml}
 
   <div class='footer'>This document is electronically generated and does not require a signature.</div>
+  {linkedPrHtml}
 </body>
 </html>";
     }

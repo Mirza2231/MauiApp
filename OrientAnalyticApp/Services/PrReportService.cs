@@ -111,11 +111,11 @@ public sealed class PrReportService : IPrReportService
         return (false, null);
     }
 
-    private static string BuildPrReportHtml(
-        string docNo,
-        List<PrReportRow> rows,
-        bool foundRdlc,
-        string? logoDataUri)
+    internal static string BuildPrReportBodyHtml(
+    string docNo,
+    List<PrReportRow> rows,
+    bool foundRdlc,
+    string? logoDataUri)
     {
         var reqRows = rows
             .Where(r => string.Equals(r.Section?.Trim(), "PURCHREQUISITION", StringComparison.OrdinalIgnoreCase))
@@ -145,24 +145,24 @@ public sealed class PrReportService : IPrReportService
             totalAmount += netAmt;
 
             itemsSb.Append($@"
-                <tr>
-                    <td style='text-align:center;'>{sr++}</td>
-                    <td style='text-align:center;'>{Enc(line.PriorityStatus)}</td>
-                    <td>{Enc(line.ItemId)}</td>
-                    <td>{Enc(line.SearchName)}</td>
-                    <td>{Enc(line.ItemName)}</td>
-                    <td style='text-align:center;'>{Enc(line.Fasset)}</td>
-                    <td style='text-align:center;'>{Enc(line.Unit)}</td>
-                    <td style='text-align:center;'>{FmtQty(line.PurchQty)}</td>
-                    <td style='text-align:right;'>{FmtMoney(line.PurchasePrice)}</td>
-                    <td style='text-align:right;'>{FmtShortDate(line.PoReqDate)}</td>
-                    <td style='text-align:right;'>{FmtShortDate(line.RequiredDate)}</td>
-                    <td style='text-align:right;'>{FmtQty(line.AvailableQty)}</td>
-                    <td style='text-align:right;'>{FmtQty(line.LastPurchQty)}</td>
-                    <td style='text-align:right;'>{FmtMoney(line.LastPurchaseRate)}</td>
-                    <td style='text-align:right;'>{FmtShortDate(line.LastPurchaseDate)}</td>
-                    <td style='text-align:right;'>{FmtMoney(netAmt)}</td>
-                </tr>");
+            <tr>
+                <td style='text-align:center;'>{sr++}</td>
+                <td style='text-align:center;'>{Enc(line.PriorityStatus)}</td>
+                <td>{Enc(line.ItemId)}</td>
+                <td>{Enc(line.SearchName)}</td>
+                <td>{Enc(line.ItemName)}</td>
+                <td style='text-align:center;'>{Enc(line.Fasset)}</td>
+                <td style='text-align:center;'>{Enc(line.Unit)}</td>
+                <td style='text-align:center;'>{FmtQty(line.PurchQty)}</td>
+                <td style='text-align:right;'>{FmtMoney(line.PurchasePrice)}</td>
+                <td style='text-align:right;'>{FmtShortDate(line.PoReqDate)}</td>
+                <td style='text-align:right;'>{FmtShortDate(line.RequiredDate)}</td>
+                <td style='text-align:right;'>{FmtQty(line.AvailableQty)}</td>
+                <td style='text-align:right;'>{FmtQty(line.LastPurchQty)}</td>
+                <td style='text-align:right;'>{FmtMoney(line.LastPurchaseRate)}</td>
+                <td style='text-align:right;'>{FmtShortDate(line.LastPurchaseDate)}</td>
+                <td style='text-align:right;'>{FmtMoney(netAmt)}</td>
+            </tr>");
         }
 
         if (reqRows.Count == 0)
@@ -176,6 +176,96 @@ public sealed class PrReportService : IPrReportService
 
         string approvalsHtml = BuildApprovalsTable(approvalRow, Enc, FmtDate);
         string schemaStatus = foundRdlc ? "Reports/Pr.rdlc" : "Fallback schema";
+
+        return $@"
+      <div class='hdr-row'>
+        <div>{logoHtml}<span class='brand'>Orient Energy Systems (Private) Limited</span></div>
+        <div class='local-import'>{Enc(headerRow.LocalImport)}</div>
+      </div>
+
+      <div class='banner'>PURCHASE REQUISITON</div>
+      <div class='org-line'>
+        Department : <b>{Enc(headerRow.DCode)} - {Enc(headerRow.Department)}</b> &nbsp;&nbsp;&nbsp;&nbsp;
+        Section : <b>{Enc(headerRow.SCode)} - {Enc(headerRow.SecName)}</b> &nbsp;&nbsp;&nbsp;&nbsp;
+        Location: <b>{Enc(headerRow.LCode)} - {Enc(headerRow.Location)}</b>
+      </div>
+
+      <div class='sec-bar'>Project &amp; SO Information</div>
+      <table>
+        <tr>
+          <td class='lbl'>Purchase Req No:</td><td><b>{Enc(headerRow.PurchReqId ?? docNo)}</b></td>
+          <td class='lbl'>Purchase Req Date:</td><td>{FmtDate(headerRow.CreatedDateTime)}</td>
+          <td class='lbl'>Procurement Nature:</td><td>{Enc(headerRow.ProcureNature)}</td>
+        </tr>
+        <tr>
+          <td class='lbl'>Project ID:</td><td>{Enc(headerRow.ProjId)}</td>
+          <td class='lbl'>Project Name:</td><td colspan='3'>{Enc(headerRow.ProjName)}</td>
+        </tr>
+        <tr>
+          <td class='lbl'>SO ID:</td><td>{Enc(headerRow.SalesId)}</td>
+          <td class='lbl'>SO Name:</td><td colspan='3'>{Enc(headerRow.SoName)}</td>
+        </tr>
+        <tr>
+          <td class='lbl'>Dept Pool ID:</td><td>{Enc(headerRow.PurchPoolId)}</td>
+          <td class='lbl'>Procurement Pool ID:</td><td colspan='3'>{Enc(headerRow.ProcurePoolId)}</td>
+        </tr>
+        <tr>
+          <td class='lbl'>Sales Person:</td><td>{Enc(headerRow.SalesPerson)}</td>
+          <td class='lbl'>Service Order ID/Name:</td><td colspan='3'>{Enc(headerRow.ServiceOrderId)} - {Enc(headerRow.SvtDescription)}</td>
+        </tr>
+        <tr>
+          <td class='lbl'>Project Head:</td><td>{Enc(headerRow.SalesHead)}</td>
+          <td class='lbl'>Service Object ID/Name:</td><td colspan='3'>{Enc(headerRow.ServiceObjectId)} - {Enc(headerRow.SObDescription)}</td>
+        </tr>
+      </table>
+
+      <div class='sec-bar sec-bar-center'>Items Detail</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Sr.#</th>
+            <th>Priority Status</th>
+            <th>ITEM ID</th>
+            <th>Search Name</th>
+            <th>Item Name</th>
+            <th>FA</th>
+            <th>Unit</th>
+            <th>CPQ</th>
+            <th>Target Price</th>
+            <th>Req PO Date</th>
+            <th>Req/Exec Delivery Date</th>
+            <th>Available Stock</th>
+            <th>LPQ</th>
+            <th>LPR</th>
+            <th>LPD</th>
+            <th>Net Amount ({Enc(headerRow.Currency)})</th>
+          </tr>
+        </thead>
+        <tbody>
+          {itemsSb}
+          <tr class='tot-row'>
+            <td colspan='15' style='text-align:right;'>Total Amount</td>
+            <td style='text-align:right;'>{FmtMoney(totalAmount)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class='sec-bar sec-bar-center'>Electronic Approvals</div>
+      {approvalsHtml}
+
+      <div class='footer'>This document is electronically generated and does not require a signature. ({WebUtility.HtmlEncode(schemaStatus)})</div>";
+    }
+
+    internal static async Task<(bool Found, string? LogoDataUri)> TryReadPrRdlcPublicAsync(CancellationToken ct) =>
+        await TryReadPrRdlcAsync(ct);
+
+    private static string BuildPrReportHtml(
+        string docNo,
+        List<PrReportRow> rows,
+        bool foundRdlc,
+        string? logoDataUri)
+    {
+        string bodyHtml = BuildPrReportBodyHtml(docNo, rows, foundRdlc, logoDataUri);
 
         return $@"
 <!DOCTYPE html>
@@ -200,82 +290,7 @@ public sealed class PrReportService : IPrReportService
 </style>
 </head>
 <body>
-  <div class='hdr-row'>
-    <div>{logoHtml}<span class='brand'>Orient Energy Systems (Private) Limited</span></div>
-    <div class='local-import'>{Enc(headerRow.LocalImport)}</div>
-  </div>
-
-  <div class='banner'>PURCHASE REQUISITON</div>
-  <div class='org-line'>
-    Department : <b>{Enc(headerRow.DCode)} - {Enc(headerRow.Department)}</b> &nbsp;&nbsp;&nbsp;&nbsp;
-    Section : <b>{Enc(headerRow.SCode)} - {Enc(headerRow.SecName)}</b> &nbsp;&nbsp;&nbsp;&nbsp;
-    Location: <b>{Enc(headerRow.LCode)} - {Enc(headerRow.Location)}</b>
-  </div>
-
-  <div class='sec-bar'>Project &amp; SO Information</div>
-  <table>
-    <tr>
-      <td class='lbl'>Purchase Req No:</td><td><b>{Enc(headerRow.PurchReqId ?? docNo)}</b></td>
-      <td class='lbl'>Purchase Req Date:</td><td>{FmtDate(headerRow.CreatedDateTime)}</td>
-      <td class='lbl'>Procurement Nature:</td><td>{Enc(headerRow.ProcureNature)}</td>
-    </tr>
-    <tr>
-      <td class='lbl'>Project ID:</td><td>{Enc(headerRow.ProjId)}</td>
-      <td class='lbl'>Project Name:</td><td colspan='3'>{Enc(headerRow.ProjName)}</td>
-    </tr>
-    <tr>
-      <td class='lbl'>SO ID:</td><td>{Enc(headerRow.SalesId)}</td>
-      <td class='lbl'>SO Name:</td><td colspan='3'>{Enc(headerRow.SoName)}</td>
-    </tr>
-    <tr>
-      <td class='lbl'>Dept Pool ID:</td><td>{Enc(headerRow.PurchPoolId)}</td>
-      <td class='lbl'>Procurement Pool ID:</td><td colspan='3'>{Enc(headerRow.ProcurePoolId)}</td>
-    </tr>
-    <tr>
-      <td class='lbl'>Sales Person:</td><td>{Enc(headerRow.SalesPerson)}</td>
-      <td class='lbl'>Service Order ID/Name:</td><td colspan='3'>{Enc(headerRow.ServiceOrderId)} - {Enc(headerRow.SvtDescription)}</td>
-    </tr>
-    <tr>
-      <td class='lbl'>Project Head:</td><td>{Enc(headerRow.SalesHead)}</td>
-      <td class='lbl'>Service Object ID/Name:</td><td colspan='3'>{Enc(headerRow.ServiceObjectId)} - {Enc(headerRow.SObDescription)}</td>
-    </tr>
-  </table>
-
-  <div class='sec-bar sec-bar-center'>Items Detail</div>
-  <table>
-    <thead>
-      <tr>
-        <th>Sr.#</th>
-        <th>Priority Status</th>
-        <th>ITEM ID</th>
-        <th>Search Name</th>
-        <th>Item Name</th>
-        <th>FA</th>
-        <th>Unit</th>
-        <th>CPQ</th>
-        <th>Target Price</th>
-        <th>Req PO Date</th>
-        <th>Req/Exec Delivery Date</th>
-        <th>Available Stock</th>
-        <th>LPQ</th>
-        <th>LPR</th>
-        <th>LPD</th>
-        <th>Net Amount ({Enc(headerRow.Currency)})</th>
-      </tr>
-    </thead>
-    <tbody>
-      {itemsSb}
-      <tr class='tot-row'>
-        <td colspan='15' style='text-align:right;'>Total Amount</td>
-        <td style='text-align:right;'>{FmtMoney(totalAmount)}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class='sec-bar sec-bar-center'>Electronic Approvals</div>
-  {approvalsHtml}
-
-  <div class='footer'>This document is electronically generated and does not require a signature. ({WebUtility.HtmlEncode(schemaStatus)})</div>
+  {bodyHtml}
 </body>
 </html>";
     }

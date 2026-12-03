@@ -107,7 +107,7 @@ public class ApprovalCheckWorker : Worker
         var pendingIntent = PendingIntent.GetActivity(context, notificationId, intent, pendingFlags);
 
         var builder = new NotificationCompat.Builder(context, ChannelId)
-            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetSmallIcon(Resource.Mipmap.appicom)
             .SetContentTitle(title)
             .SetContentText(message)
             .SetStyle(new NotificationCompat.BigTextStyle().BigText(message))

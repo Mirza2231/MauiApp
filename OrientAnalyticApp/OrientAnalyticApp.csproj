@@ -51,20 +51,26 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<MauiIcon Include="Resources\AppIcon\appicom.png" Color="#FFFFFF" ForegroundScale="0.50" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Images\oes_logo.png" Color="#fff" BaseSize="160,160" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
 		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
-		
+
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <None Remove="Reports\PO.rdlc" />
+	  <None Remove="Reports\Pr.rdlc" />
+	  <None Remove="Reports\Travel.rdlc" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -80,6 +86,13 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <MauiAsset Include="Reports\PO.rdlc" />
+	  <MauiAsset Include="Reports\Pr.rdlc" />
+	  <MauiAsset Include="Reports\Travel.rdlc" />
+	</ItemGroup>
+
+
+	<ItemGroup>
 	  <MauiXaml Update="Views\ApprovalListPage.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
@@ -90,6 +103,9 @@
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	  <MauiXaml Update="Views\PRListPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
+	  <MauiXaml Update="Views\SplashPage.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	</ItemGroup>

@@ -12,6 +12,7 @@ public partial class ApprovalListPage : ContentPage
     private readonly ApprovalListViewModel _viewModel;
     private readonly IPoReportService? _poReportService;
     private readonly IPrReportService? _prReportService;
+    private readonly ITravelReportService? _travelReportService;
     private bool _modalInflated;
     private bool _docPreviewInflated;
     private double _previewZoom = 1.0;
@@ -24,12 +25,14 @@ public partial class ApprovalListPage : ContentPage
     public ApprovalListPage(
         ApprovalListViewModel viewModel,
         IPoReportService? poReportService = null,
-        IPrReportService? prReportService = null)
+        IPrReportService? prReportService = null,
+        ITravelReportService? travelReportService = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _poReportService = poReportService;
         _prReportService = prReportService;
+        _travelReportService = travelReportService;
         BindingContext = viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
@@ -59,7 +62,7 @@ public partial class ApprovalListPage : ContentPage
         }
     }
 
-    private async void EnsureDocumentPreviewInflated()
+    private void EnsureDocumentPreviewInflated()
     {
         if (_docPreviewInflated)
             return;
@@ -140,6 +143,20 @@ public partial class ApprovalListPage : ContentPage
             webView.Scale = 1.0;
             webView.Source = null;
             webView.Source = new HtmlWebViewSource { Html = htmlToLoad };
+
+#if ANDROID
+            Dispatcher.Dispatch(() =>
+            {
+                if (webView.Handler?.PlatformView is Android.Webkit.WebView droidWebView)
+                {
+                    droidWebView.Settings.BuiltInZoomControls = true;
+                    droidWebView.Settings.DisplayZoomControls = false;
+                    droidWebView.Settings.SetSupportZoom(true);
+                    droidWebView.Settings.UseWideViewPort = true;
+                    droidWebView.Settings.LoadWithOverviewMode = true;
+                }
+            });
+#endif
         });
     }
 
@@ -163,6 +180,11 @@ public partial class ApprovalListPage : ContentPage
         {
             _viewModel.IsOpeningDetails = false;
         }
+    }
+
+    private async void OnOpenPdfClicked(object? sender, EventArgs e)
+    {
+        await LoadAndShowSelectedItemReportAsync();
     }
 
     private async void OnZoomInClicked(object? sender, EventArgs e)
@@ -206,7 +228,6 @@ public partial class ApprovalListPage : ContentPage
         }
     }
 
-
     private async Task<string> BuildReportHtmlAsync(ApprovalWorkFlowItem item)
     {
         string html = string.Empty;
@@ -214,6 +235,7 @@ public partial class ApprovalListPage : ContentPage
         bool isPo = string.Equals(docType, "PO", StringComparison.OrdinalIgnoreCase);
         bool isPr = string.Equals(docType, "PR", StringComparison.OrdinalIgnoreCase)
                  || string.Equals(docType, "PURCHREQ", StringComparison.OrdinalIgnoreCase);
+        bool isTravel = string.Equals(docType, "TRAVEL", StringComparison.OrdinalIgnoreCase);
 
         if (isPo && _poReportService is not null)
         {
@@ -223,6 +245,13 @@ public partial class ApprovalListPage : ContentPage
         else if (isPr && _prReportService is not null)
         {
             var report = await _prReportService.LoadPrReportAsync(item.DocNo);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+        else if (isTravel && _travelReportService is not null)
+        {
+            string travelId = ResolveTravelId(item);
+            //var report = await _travelReportService.LoadTravelReportAsync(travelId);
+            var report = await _travelReportService.LoadTravelReportAsync(item.DocNo);
             html = report?.HtmlPreview ?? string.Empty;
         }
 
@@ -252,6 +281,22 @@ public partial class ApprovalListPage : ContentPage
             <p>{WebUtility.HtmlEncode(item.RemarksDisplay)}</p>
         </body></html>";
     }
+
+    private static string ResolveTravelId(ApprovalWorkFlowItem item)
+    {
+        string[] candidateProps = { "TravelId", "Id", "RecordId", "RecId", "RequestId", "DocNo" };
+        var type = item.GetType();
+
+        foreach (string propName in candidateProps)
+        {
+            var val = type.GetProperty(propName)?.GetValue(item)?.ToString()?.Trim();
+            if (!string.IsNullOrWhiteSpace(val))
+                return val;
+        }
+
+        return item.DocNo?.Trim() ?? string.Empty;
+    }
+
     private async void OnPrintDocumentClicked(object? sender, EventArgs e)
     {
         var item = _viewModel.SelectedItem;
@@ -265,10 +310,10 @@ public partial class ApprovalListPage : ContentPage
             SetReportHtmlInPreview(html);
 
 #if ANDROID
-        var context = Platform.CurrentActivity ?? Android.App.Application.Context;
-        _activePrintWebView = new Android.Webkit.WebView(context);
-        _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
-        _activePrintWebView.LoadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            var context = Platform.CurrentActivity ?? Android.App.Application.Context;
+            _activePrintWebView = new Android.Webkit.WebView(context);
+            _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
+            _activePrintWebView.LoadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
 #endif
         }
         catch (Exception ex)

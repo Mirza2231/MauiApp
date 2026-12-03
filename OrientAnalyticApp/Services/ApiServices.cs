@@ -147,10 +147,11 @@ namespace OrientAnalyticApp.Services
             string doctype,
             string cacheKey)
         {
-            string baseEndpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App?EmpId={Uri.EscapeDataString(empId.Trim())}&doctype={Uri.EscapeDataString(doctype.Trim())}";
-            string endpoint = string.IsNullOrWhiteSpace(doctype)
-                ? baseEndpoint
-                : $"{baseEndpoint}&doctype={Uri.EscapeDataString(doctype)}";
+           // string baseEndpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App?EmpId={Uri.EscapeDataString(empId.Trim())}&doctype={Uri.EscapeDataString(doctype.Trim())}";
+            //string endpoint = string.IsNullOrWhiteSpace(doctype)
+            //    ? baseEndpoint
+            //    : $"{baseEndpoint}&doctype={Uri.EscapeDataString(doctype)}";
+            string endpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App?EmpId={Uri.EscapeDataString(empId.Trim())}&doctype={Uri.EscapeDataString(doctype.Trim())}";
 
             try
             {

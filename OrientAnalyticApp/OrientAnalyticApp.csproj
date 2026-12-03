@@ -70,6 +70,7 @@
 	<ItemGroup>
 	  <None Remove="Reports\PO.rdlc" />
 	  <None Remove="Reports\Pr.rdlc" />
+	  <None Remove="Reports\RopReport.rdlc" />
 	  <None Remove="Reports\Travel.rdlc" />
 	</ItemGroup>
 
@@ -88,6 +89,7 @@
 	<ItemGroup>
 	  <MauiAsset Include="Reports\PO.rdlc" />
 	  <MauiAsset Include="Reports\Pr.rdlc" />
+	  <MauiAsset Include="Reports\RopReport.rdlc" />
 	  <MauiAsset Include="Reports\Travel.rdlc" />
 	</ItemGroup>
 

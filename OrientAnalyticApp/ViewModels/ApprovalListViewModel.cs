@@ -7,6 +7,7 @@ using OrientAnalyticApp.Services;
 namespace OrientAnalyticApp.ViewModels;
 
 [QueryProperty(nameof(Doctype), "doctype")]
+[QueryProperty(nameof(DocNo), "docno")]
 public partial class ApprovalListViewModel : ObservableObject
 {
     private readonly ApiServices _apiServices;
@@ -17,9 +18,13 @@ public partial class ApprovalListViewModel : ObservableObject
     private List<ApprovalWorkFlowItem> _currentMatchedItems = new();
     private CancellationTokenSource? _searchCts;
     private bool _isLoadingMore;
+    private string? _pendingTargetDocNo;
 
     [ObservableProperty]
     private string _doctype = string.Empty;
+
+    [ObservableProperty]
+    private string _docNo = string.Empty;
 
     [ObservableProperty]
     private string _pageTitle = "Approvals";
@@ -71,8 +76,29 @@ public partial class ApprovalListViewModel : ObservableObject
         _sessionService = sessionService;
     }
 
+    partial void OnDocNoChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        _pendingTargetDocNo = value.Trim();
+
+        // If Doctype was already set and data already finished loading, open immediately
+        if (!string.IsNullOrWhiteSpace(Doctype) && !IsLoading && _allDoctypeItems.Count > 0)
+        {
+            _ = TryOpenPendingTargetDocAsync();
+        }
+    }
+
     partial void OnDoctypeChanged(string value)
     {
+        if (string.IsNullOrWhiteSpace(_pendingTargetDocNo) &&
+            !string.IsNullOrWhiteSpace(ApprovalNotificationState.PendingNavigationDocNo))
+        {
+            _pendingTargetDocNo = ApprovalNotificationState.PendingNavigationDocNo.Trim();
+            ApprovalNotificationState.PendingNavigationDocNo = null;
+        }
+
         string code = value?.Trim().ToUpperInvariant() ?? string.Empty;
 
         PageTitle = code switch
@@ -92,7 +118,38 @@ public partial class ApprovalListViewModel : ObservableObject
         DocumentHeaderTitle = $"{(string.IsNullOrWhiteSpace(value) ? "APPROVAL" : value.ToUpperInvariant())} DOCUMENT";
         EmptyMessage = "No data found";
 
-        _ = LoadDataAsync(forceRefresh: false);
+        bool hasTargetDoc = !string.IsNullOrWhiteSpace(_pendingTargetDocNo);
+        _ = LoadDataAndOpenTargetAsync(forceRefresh: hasTargetDoc);
+    }
+
+    private async Task LoadDataAndOpenTargetAsync(bool forceRefresh)
+    {
+        await LoadDataAsync(forceRefresh);
+        await TryOpenPendingTargetDocAsync();
+    }
+
+    private async Task TryOpenPendingTargetDocAsync()
+    {
+        string target = !string.IsNullOrWhiteSpace(_pendingTargetDocNo)
+            ? _pendingTargetDocNo.Trim()
+            : (DocNo?.Trim() ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(target) || IsLoading)
+            return;
+
+        var match = _allDoctypeItems.FirstOrDefault(x =>
+            string.Equals(x.DocNo?.Trim(), target, StringComparison.OrdinalIgnoreCase))
+            ?? FilteredItems.FirstOrDefault(x =>
+                string.Equals(x.DocNo?.Trim(), target, StringComparison.OrdinalIgnoreCase));
+
+        if (match is null)
+            return;
+
+        // Clear target state first so closing the modal won't re-trigger it
+        _pendingTargetDocNo = null;
+        DocNo = string.Empty;
+
+        await OpenDetailsAsync(match);
     }
 
     partial void OnSearchTextChanged(string value)
@@ -109,7 +166,6 @@ public partial class ApprovalListViewModel : ObservableObject
     {
         try
         {
-            // Wait 250ms after user stops typing; if cleared, run immediately
             if (!string.IsNullOrWhiteSpace(queryText))
                 await Task.Delay(250, token);
 
@@ -202,7 +258,6 @@ public partial class ApprovalListViewModel : ObservableObject
             string empId = _sessionService.UserId ?? string.Empty;
             string targetDoctype = Doctype?.Trim() ?? string.Empty;
 
-            // Fetch only this specific doctype (pending records) directly from API/cache
             var records = await _apiServices.GetApprovalWorkFlowDataAsync(
                 empId,
                 doctype: targetDoctype,
@@ -239,7 +294,6 @@ public partial class ApprovalListViewModel : ObservableObject
         var sourceList = _allDoctypeItems;
         string term = rawSearch?.Trim().ToLowerInvariant() ?? string.Empty;
 
-        // Filter 3,050 items off the UI thread using the pre-computed SearchIndex
         List<ApprovalWorkFlowItem> matched = await Task.Run(() =>
         {
             if (string.IsNullOrEmpty(term))

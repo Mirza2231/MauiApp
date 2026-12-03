@@ -13,6 +13,7 @@ public class ApprovalCheckWorker : Worker
 {
     public const string ChannelId = "orient_approval_channel";
     public const string ExtraDoctype = "notification_doctype";
+    public const string ExtraDocNo = "notification_docno";
 
     private static readonly string[] ActiveDoctypes =
     {
@@ -68,11 +69,12 @@ public class ApprovalCheckWorker : Worker
 
                 foreach (var item in newItems)
                 {
+                    string docNo = item.DocNo.Trim();
                     string category = string.IsNullOrWhiteSpace(item.Doctype) ? "Approval" : item.Doctype.Trim();
                     string title = $"New {category} Request";
-                    string body = $"New request came in {category} ({item.DocNo} - {item.SubmitByName})";
+                    string body = $"New request came in {category} ({docNo} - {item.SubmitByName})";
 
-                    ShowNotification(ApplicationContext, title, body, category, item.DocNo.GetHashCode());
+                    ShowNotification(ApplicationContext, title, body, category, docNo, docNo.GetHashCode());
                 }
             }
 
@@ -84,7 +86,13 @@ public class ApprovalCheckWorker : Worker
         }
     }
 
-    public static void ShowNotification(Context context, string title, string message, string doctype, int notificationId)
+    public static void ShowNotification(
+        Context context,
+        string title,
+        string message,
+        string doctype,
+        string docNo,
+        int notificationId)
     {
         var manager = (NotificationManager?)context.GetSystemService(Context.NotificationService);
         if (manager is null)
@@ -102,6 +110,7 @@ public class ApprovalCheckWorker : Worker
         var intent = new Intent(context, typeof(MainActivity));
         intent.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
         intent.PutExtra(ExtraDoctype, doctype);
+        intent.PutExtra(ExtraDocNo, docNo);
 
         var pendingFlags = PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable;
         var pendingIntent = PendingIntent.GetActivity(context, notificationId, intent, pendingFlags);

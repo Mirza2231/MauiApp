@@ -38,23 +38,36 @@ namespace OrientAnalyticApp
 
         private static void HandleNotificationIntent(Intent? intent)
         {
-            string? doctype = intent?.GetStringExtra(ApprovalCheckWorker.ExtraDoctype);
-            if (string.IsNullOrWhiteSpace(doctype))
+            if (intent is null)
+                return;
+
+            string? doctype = intent.GetStringExtra(ApprovalCheckWorker.ExtraDoctype)?.Trim();
+            string? docNo = intent.GetStringExtra(ApprovalCheckWorker.ExtraDocNo)?.Trim();
+
+            if (string.IsNullOrWhiteSpace(doctype) && string.IsNullOrWhiteSpace(docNo))
                 return;
 
             ApprovalNotificationState.PendingNavigationDoctype = doctype;
+            ApprovalNotificationState.PendingNavigationDocNo = docNo;
 
             MainThread.BeginInvokeOnMainThread(async () =>
             {
-                if (Shell.Current is not null)
-                {
-                    string target = ApprovalNotificationState.PendingNavigationDoctype ?? string.Empty;
-                    ApprovalNotificationState.PendingNavigationDoctype = null;
+                if (Shell.Current is null)
+                    return;
 
-                    if (!string.IsNullOrWhiteSpace(target))
-                    {
-                        await Shell.Current.GoToAsync($"ApprovalListPage?doctype={Uri.EscapeDataString(target)}");
-                    }
+                string targetDoctype = ApprovalNotificationState.PendingNavigationDoctype ?? string.Empty;
+                string targetDocNo = ApprovalNotificationState.PendingNavigationDocNo ?? string.Empty;
+
+                ApprovalNotificationState.PendingNavigationDoctype = null;
+                ApprovalNotificationState.PendingNavigationDocNo = null;
+
+                if (!string.IsNullOrWhiteSpace(targetDoctype))
+                {
+                    string route = string.IsNullOrWhiteSpace(targetDocNo)
+                        ? $"ApprovalListPage?doctype={Uri.EscapeDataString(targetDoctype)}"
+                        : $"ApprovalListPage?doctype={Uri.EscapeDataString(targetDoctype)}&docno={Uri.EscapeDataString(targetDocNo)}";
+
+                    await Shell.Current.GoToAsync(route);
                 }
             });
         }

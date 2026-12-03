@@ -33,6 +33,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(_ => new HttpClient());
         builder.Services.AddTransient<IPoReportService, PoReportService>();
         builder.Services.AddTransient<IPrReportService, PrReportService>();
+        builder.Services.AddTransient<IRopReportService, RopReportService>();
         builder.Services.AddSingleton<ITravelReportService, TravelReportService>();
         builder.Services.AddSingleton<AppShell>();
 

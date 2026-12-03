@@ -12,11 +12,14 @@ public partial class ApprovalListPage : ContentPage
     private readonly ApprovalListViewModel _viewModel;
     private readonly IPoReportService? _poReportService;
     private readonly IPrReportService? _prReportService;
+    private readonly IRopReportService? _ropReportService;
     private readonly ITravelReportService? _travelReportService;
     private bool _modalInflated;
     private bool _docPreviewInflated;
     private double _previewZoom = 1.0;
     private string? _pendingPreviewHtml;
+    private string? _pendingPreviewDocNo;
+    private CancellationTokenSource? _reportLoadCts;
 
 #if ANDROID
     private Android.Webkit.WebView? _activePrintWebView;
@@ -26,12 +29,14 @@ public partial class ApprovalListPage : ContentPage
         ApprovalListViewModel viewModel,
         IPoReportService? poReportService = null,
         IPrReportService? prReportService = null,
+        IRopReportService? ropReportService = null,
         ITravelReportService? travelReportService = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _poReportService = poReportService;
         _prReportService = prReportService;
+        _ropReportService = ropReportService;
         _travelReportService = travelReportService;
         BindingContext = viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -41,24 +46,67 @@ public partial class ApprovalListPage : ContentPage
     {
         base.OnAppearing();
 
-        _viewModel.IsDetailsModalVisible = false;
+        ResetPreviewState();
         _viewModel.IsDocumentPreviewVisible = false;
+
+        if (_viewModel.SelectedItem is null)
+        {
+            _viewModel.IsDetailsModalVisible = false;
+        }
+    }
+
+    private void ResetPreviewState()
+    {
+        _reportLoadCts?.Cancel();
+        _reportLoadCts?.Dispose();
+        _reportLoadCts = null;
+
+        _pendingPreviewHtml = null;
+        _pendingPreviewDocNo = null;
+        _previewZoom = 1.0;
+
+        var webView = GetPreviewWebView();
+        if (webView is not null)
+        {
+            webView.Source = null;
+            webView.Scale = 1.0;
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ApprovalListViewModel.IsDetailsModalVisible) &&
+        if (e.PropertyName == nameof(ApprovalListViewModel.SelectedItem))
+        {
+            ResetPreviewState();
+        }
+        else if (e.PropertyName == nameof(ApprovalListViewModel.IsDetailsModalVisible) &&
             _viewModel.IsDetailsModalVisible &&
             !_modalInflated)
         {
             ModalHost.ControlTemplate = (ControlTemplate)Resources["DetailsModalTemplate"];
             _modalInflated = true;
         }
-        else if (e.PropertyName == nameof(ApprovalListViewModel.IsDocumentPreviewVisible) &&
-                 _viewModel.IsDocumentPreviewVisible)
+        else if (e.PropertyName == nameof(ApprovalListViewModel.IsDocumentPreviewVisible))
         {
-            EnsureDocumentPreviewInflated();
-            ApplyPendingHtmlToPreview();
+            if (_viewModel.IsDocumentPreviewVisible)
+            {
+                EnsureDocumentPreviewInflated();
+
+                string? currentDocNo = _viewModel.SelectedItem?.DocNo?.Trim();
+                if (!string.IsNullOrEmpty(_pendingPreviewHtml) &&
+                    string.Equals(_pendingPreviewDocNo, currentDocNo, StringComparison.OrdinalIgnoreCase))
+                {
+                    ApplyHtmlToPreview(_pendingPreviewHtml);
+                }
+                else
+                {
+                    _ = LoadAndShowSelectedItemReportAsync();
+                }
+            }
+            else
+            {
+                ResetPreviewState();
+            }
         }
     }
 
@@ -106,28 +154,18 @@ public partial class ApprovalListPage : ContentPage
         return null;
     }
 
-    private void SetReportHtmlInPreview(string html)
+    private void SetReportHtmlInPreview(string html, string? docNo)
     {
         _previewZoom = 1.0;
         _pendingPreviewHtml = html;
+        _pendingPreviewDocNo = docNo?.Trim();
         _viewModel.IsDocumentPreviewVisible = true;
         EnsureDocumentPreviewInflated();
-        ApplyPendingHtmlToPreview();
+        ApplyHtmlToPreview(html);
     }
 
-    private void ApplyPendingHtmlToPreview()
+    private void ApplyHtmlToPreview(string htmlToLoad)
     {
-        if (string.IsNullOrEmpty(_pendingPreviewHtml))
-        {
-            if (_viewModel.SelectedItem is null)
-                return;
-
-            _ = LoadAndShowSelectedItemReportAsync();
-            return;
-        }
-
-        string htmlToLoad = _pendingPreviewHtml;
-
         Dispatcher.Dispatch(async () =>
         {
             var webView = GetPreviewWebView();
@@ -166,11 +204,44 @@ public partial class ApprovalListPage : ContentPage
         if (item is null)
             return;
 
+        _reportLoadCts?.Cancel();
+        _reportLoadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _reportLoadCts = cts;
+
+        string targetDocNo = item.DocNo?.Trim() ?? string.Empty;
+
         try
         {
             _viewModel.IsOpeningDetails = true;
+            _viewModel.IsDocumentPreviewVisible = true;
+            EnsureDocumentPreviewInflated();
+
+            _pendingPreviewHtml = null;
+            _pendingPreviewDocNo = targetDocNo;
+
+            var webView = GetPreviewWebView();
+            if (webView is not null)
+            {
+                webView.Source = new HtmlWebViewSource
+                {
+                    Html = $"<html><body style='font-family:sans-serif;padding:24px;color:#555;'>Loading report for <b>{WebUtility.HtmlEncode(targetDocNo)}</b>...</body></html>"
+                };
+            }
+
             string html = await BuildReportHtmlAsync(item);
-            SetReportHtmlInPreview(html);
+
+            if (cts.IsCancellationRequested ||
+                !string.Equals(_viewModel.SelectedItem?.DocNo?.Trim(), targetDocNo, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            SetReportHtmlInPreview(html, targetDocNo);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer selection
         }
         catch (Exception ex)
         {
@@ -178,7 +249,8 @@ public partial class ApprovalListPage : ContentPage
         }
         finally
         {
-            _viewModel.IsOpeningDetails = false;
+            if (ReferenceEquals(_reportLoadCts, cts))
+                _viewModel.IsOpeningDetails = false;
         }
     }
 
@@ -232,12 +304,19 @@ public partial class ApprovalListPage : ContentPage
     {
         string html = string.Empty;
         string docType = item.Doctype?.Trim() ?? string.Empty;
+        bool isRop = string.Equals(docType, "ROP", StringComparison.OrdinalIgnoreCase)
+                  || string.Equals(docType, "RELEASEOFPAYMENT", StringComparison.OrdinalIgnoreCase);
         bool isPo = string.Equals(docType, "PO", StringComparison.OrdinalIgnoreCase);
         bool isPr = string.Equals(docType, "PR", StringComparison.OrdinalIgnoreCase)
                  || string.Equals(docType, "PURCHREQ", StringComparison.OrdinalIgnoreCase);
         bool isTravel = string.Equals(docType, "TRAVEL", StringComparison.OrdinalIgnoreCase);
 
-        if (isPo && _poReportService is not null)
+        if (isRop && _ropReportService is not null)
+        {
+            var report = await _ropReportService.LoadRopReportAsync(item.DocNo);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+        else if (isPo && _poReportService is not null)
         {
             var report = await _poReportService.LoadPoReportAsync(item.DocNo);
             html = report?.HtmlPreview ?? string.Empty;
@@ -307,7 +386,7 @@ public partial class ApprovalListPage : ContentPage
         {
             _viewModel.IsOpeningDetails = true;
             string html = await BuildReportHtmlAsync(item);
-            SetReportHtmlInPreview(html);
+            SetReportHtmlInPreview(html, item.DocNo);
 
 #if ANDROID
             var context = Platform.CurrentActivity ?? Android.App.Application.Context;

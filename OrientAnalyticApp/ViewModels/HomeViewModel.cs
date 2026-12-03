@@ -189,6 +189,21 @@ public partial class HomeViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(doctype) || IsNavigating)
             return;
 
+        string normalized = doctype.Trim().ToUpperInvariant();
+
+        if (normalized is not ("PR" or "PO" or "ROP" or "TRAVEL"))
+        {
+            var page = Shell.Current?.CurrentPage ?? Application.Current?.MainPage;
+            if (page is not null)
+            {
+                await page.DisplayAlert(
+                    "Coming Soon",
+                    "This module is coming soon.",
+                    "OK");
+            }
+            return;
+        }
+
         try
         {
             IsNavigating = true;

@@ -148,4 +148,10 @@ public class ApprovalWorkFlowItem
     public bool IsPending =>
         !HasValue(Status) ||
         Status.Trim().Equals("PENDING", StringComparison.OrdinalIgnoreCase);
+
+    [JsonIgnore]
+    public bool HasAccessFolder =>
+        HasValue(AccessFolder) &&
+        Uri.TryCreate(AccessFolder.Trim(), UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }

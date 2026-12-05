@@ -363,4 +363,45 @@ public partial class ApprovalListViewModel : ObservableObject
             IsRefreshing = false;
         }
     }
+
+    [RelayCommand]
+    private async Task OpenAccessFolderAsync()
+    {
+        if (SelectedItem is null || !SelectedItem.HasAccessFolder)
+            return;
+
+        var rawUrl = SelectedItem.AccessFolder?.Trim();
+
+        if (string.IsNullOrWhiteSpace(rawUrl) ||
+            !Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            await Shell.Current.DisplayAlert("Invalid Link", "The access folder link is invalid.", "OK");
+            return;
+        }
+
+        try
+        {
+            bool opened = await Launcher.Default.OpenAsync(uri);
+            if (!opened)
+            {
+                await Browser.Default.OpenAsync(uri, BrowserLaunchMode.SystemPreferred);
+            }
+        }
+        catch (NotSupportedException)
+        {
+            try
+            {
+                await Browser.Default.OpenAsync(uri, BrowserLaunchMode.SystemPreferred);
+            }
+            catch (Exception ex)
+            {
+                await Shell.Current.DisplayAlert("Error", $"Unable to open the link: {ex.Message}", "OK");
+            }
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Unable to open the link: {ex.Message}", "OK");
+        }
+    }
 }

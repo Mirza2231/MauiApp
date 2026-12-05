@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:OrientAnalyticApp.Services"
+             x:Class="OrientAnalyticApp.Views.NetworkStatusBanner"
+             x:DataType="services:NetworkStatusService"
+             IsVisible="{Binding IsBannerVisible}"
+             InputTransparent="True"
+             HorizontalOptions="Center"
+             VerticalOptions="Start">
+
+    <!-- Top se chipka hua Notch Tab (Top corners 0, Bottom corners 10) -->
+    <Border StrokeThickness="1"
+            Stroke="#33FFFFFF"
+            BackgroundColor="#E60F172A"
+            Padding="12,3,12,4"
+            StrokeShape="RoundRectangle 0,0,10,10">
+        <Border.Shadow>
+            <Shadow Brush="Black"
+                    Offset="0,3"
+                    Radius="6"
+                    Opacity="0.35" />
+        </Border.Shadow>
+
+        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+            <!-- Status Dot -->
+            <BoxView WidthRequest="6"
+                     HeightRequest="6"
+                     CornerRadius="3"
+                     Color="{Binding BannerBackgroundColor}"
+                     VerticalOptions="Center" />
+
+            <!-- Status Text -->
+            <Label Text="{Binding BannerText}"
+                   TextColor="#F8FAFC"
+                   FontSize="10"
+                   FontAttributes="Bold"
+                   CharacterSpacing="0.3"
+                   VerticalOptions="Center" />
+        </HorizontalStackLayout>
+    </Border>
+</ContentView>

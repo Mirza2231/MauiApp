@@ -179,21 +179,24 @@ public partial class ApprovalListPage : ContentPage
                 return;
 
             webView.Scale = 1.0;
-            webView.Source = null;
-            webView.Source = new HtmlWebViewSource { Html = htmlToLoad };
+            webView.Source = new HtmlWebViewSource
+            {
+                Html = htmlToLoad,
+                BaseUrl = "https://app.local/"
+            };
 
 #if ANDROID
-            Dispatcher.Dispatch(() =>
+        Dispatcher.Dispatch(() =>
+        {
+            if (webView.Handler?.PlatformView is Android.Webkit.WebView droidWebView)
             {
-                if (webView.Handler?.PlatformView is Android.Webkit.WebView droidWebView)
-                {
-                    droidWebView.Settings.BuiltInZoomControls = true;
-                    droidWebView.Settings.DisplayZoomControls = false;
-                    droidWebView.Settings.SetSupportZoom(true);
-                    droidWebView.Settings.UseWideViewPort = true;
-                    droidWebView.Settings.LoadWithOverviewMode = true;
-                }
-            });
+                droidWebView.Settings.BuiltInZoomControls = true;
+                droidWebView.Settings.DisplayZoomControls = false;
+                droidWebView.Settings.SetSupportZoom(true);
+                droidWebView.Settings.UseWideViewPort = true;
+                droidWebView.Settings.LoadWithOverviewMode = true;
+            }
+        });
 #endif
         });
     }
@@ -389,10 +392,13 @@ public partial class ApprovalListPage : ContentPage
             SetReportHtmlInPreview(html, item.DocNo);
 
 #if ANDROID
-            var context = Platform.CurrentActivity ?? Android.App.Application.Context;
-            _activePrintWebView = new Android.Webkit.WebView(context);
-            _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
-            _activePrintWebView.LoadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+        var context = Platform.CurrentActivity ?? Android.App.Application.Context;
+        _activePrintWebView = new Android.Webkit.WebView(context);
+        _activePrintWebView.Settings.JavaScriptEnabled = false;
+        _activePrintWebView.Settings.LoadWithOverviewMode = true;
+        _activePrintWebView.Settings.UseWideViewPort = true;
+        _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
+        _activePrintWebView.LoadDataWithBaseURL("https://app.local/", html, "text/html", "UTF-8", null);
 #endif
         }
         catch (Exception ex)

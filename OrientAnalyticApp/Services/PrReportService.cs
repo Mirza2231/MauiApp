@@ -1,7 +1,7 @@
-﻿using System.Net;
-using System.Net.Http.Json;
+﻿using System.Globalization;
+using System.Net;
 using System.Text;
-using System.Xml.Linq;
+using System.Text.Json;
 using OrientAnalyticApp.Models;
 
 namespace OrientAnalyticApp.Services;
@@ -9,7 +9,6 @@ namespace OrientAnalyticApp.Services;
 public sealed class PrReportResult
 {
     public string PurchReqId { get; init; } = string.Empty;
-    public bool FoundRdlcFile { get; init; }
     public List<PrReportRow> Rows { get; init; } = new();
     public string HtmlPreview { get; init; } = string.Empty;
 }
@@ -26,6 +25,11 @@ public sealed class PrReportService : IPrReportService
 
     private readonly HttpClient _httpClient;
 
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public PrReportService(HttpClient httpClient)
     {
         _httpClient = httpClient;
@@ -40,259 +44,231 @@ public sealed class PrReportService : IPrReportService
         string url = $"{ReportEndpointBase}?Pono={Uri.EscapeDataString(cleanDocNo)}";
         string rawJson = await _httpClient.GetStringAsync(url, ct);
 
-        var options = new System.Text.Json.JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        };
-
-        var response = System.Text.Json.JsonSerializer.Deserialize<PrReportResponse>(rawJson, options);
+        PrReportResponse? response = JsonSerializer.Deserialize<PrReportResponse>(rawJson, JsonOptions);
 
         if (response is null || !response.Success)
             throw new InvalidOperationException($"Failed to load PR report data for {cleanDocNo}.");
 
-        var rows = response.Data ?? new List<PrReportRow>();
-        var (foundRdlc, logoDataUri) = await TryReadPrRdlcAsync(ct);
-        string html = BuildPrReportHtml(cleanDocNo, rows, foundRdlc, logoDataUri);
+        List<PrReportRow> rows = response.Data ?? new List<PrReportRow>();
+        string html = BuildPrReportHtml(cleanDocNo, rows, logoDataUri: null);
 
         return new PrReportResult
         {
             PurchReqId = cleanDocNo,
-            FoundRdlcFile = foundRdlc,
             Rows = rows,
             HtmlPreview = html
         };
     }
 
-    private static async Task<(bool Found, string? LogoDataUri)> TryReadPrRdlcAsync(CancellationToken ct)
-    {
-        string[] candidatePaths = { "Reports/Pr.rdlc", "Reports/PR.rdlc" };
-
-        foreach (string path in candidatePaths)
-        {
-            try
-            {
-                using Stream stream = await FileSystem.OpenAppPackageFileAsync(path);
-                using var reader = new StreamReader(stream, Encoding.UTF8);
-                string xml = await reader.ReadToEndAsync(ct);
-
-                var doc = XDocument.Parse(xml);
-                XNamespace? ns = doc.Root?.Name.Namespace;
-                string? logoDataUri = null;
-
-                if (ns is not null)
-                {
-                    var emb = doc.Descendants(ns + "EmbeddedImage")
-                        .FirstOrDefault(e => string.Equals(e.Attribute("Name")?.Value, "OESLogo", StringComparison.OrdinalIgnoreCase));
-
-                    if (emb is not null)
-                    {
-                        string mimeType = emb.Element(ns + "MIMEType")?.Value?.Trim() ?? "image/jpeg";
-                        if (string.IsNullOrWhiteSpace(mimeType))
-                            mimeType = "image/jpeg";
-
-                        string cleanBase64 = (emb.Element(ns + "ImageData")?.Value ?? string.Empty)
-                            .Replace("\r", "")
-                            .Replace("\n", "")
-                            .Trim();
-
-                        if (!string.IsNullOrWhiteSpace(cleanBase64))
-                            logoDataUri = $"data:{mimeType};base64,{cleanBase64}";
-                    }
-                }
-
-                return (true, logoDataUri);
-            }
-            catch
-            {
-                // Try next casing
-            }
-        }
-
-        return (false, null);
-    }
-
     internal static string BuildPrReportBodyHtml(
-    string docNo,
-    List<PrReportRow> rows,
-    bool foundRdlc,
-    string? logoDataUri)
+        string docNo,
+        List<PrReportRow> rows,
+        string? logoDataUri = null)
     {
-        var reqRows = rows
+        List<PrReportRow> reqRows = rows
             .Where(r => string.Equals(r.Section?.Trim(), "PURCHREQUISITION", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        var approvalRow = rows
+        PrReportRow approvalRow = rows
             .FirstOrDefault(r => string.Equals(r.Section?.Trim(), "WFLOWAPPROVAL", StringComparison.OrdinalIgnoreCase))
-            ?? rows.FirstOrDefault(r => HasApprover(r));
+            ?? rows.FirstOrDefault(HasApprover)
+            ?? new PrReportRow();
 
-        var headerRow = reqRows.FirstOrDefault() ?? rows.FirstOrDefault() ?? new PrReportRow();
-
-        string Enc(string? v) => WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(v) ? "-" : v.Trim());
-        string FmtDate(DateTime? d) =>
-            d.HasValue && d.Value.Year > 1900 ? d.Value.ToString("dd-MMM-yyyy") : "-";
-        string FmtShortDate(DateTime? d) =>
-            d.HasValue && d.Value.Year > 1900 ? d.Value.ToString("dd-MMM-yy") : "-";
-        string FmtMoney(decimal? val) => (val ?? 0m).ToString("#,0.00;(#,0.00);0.00");
-        string FmtQty(decimal? val) => (val ?? 0m).ToString("0.00;(0.00);0.00");
+        PrReportRow headerRow = reqRows.FirstOrDefault() ?? rows.FirstOrDefault() ?? new PrReportRow();
+        string resolvedPrNo = FirstNonEmpty(headerRow.PurchReqId, docNo);
 
         var itemsSb = new StringBuilder();
-        int sr = 1;
         decimal totalAmount = 0m;
 
-        foreach (var line in reqRows)
+        for (int i = 0; i < reqRows.Count; i++)
         {
+            PrReportRow line = reqRows[i];
             decimal netAmt = line.NetAmount ?? 0m;
             totalAmount += netAmt;
 
-            itemsSb.Append($@"
-            <tr>
-                <td style='text-align:center;'>{sr++}</td>
-                <td style='text-align:center;'>{Enc(line.PriorityStatus)}</td>
-                <td>{Enc(line.ItemId)}</td>
-                <td>{Enc(line.SearchName)}</td>
-                <td>{Enc(line.ItemName)}</td>
-                <td style='text-align:center;'>{Enc(line.Fasset)}</td>
-                <td style='text-align:center;'>{Enc(line.Unit)}</td>
-                <td style='text-align:center;'>{FmtQty(line.PurchQty)}</td>
-                <td style='text-align:right;'>{FmtMoney(line.PurchasePrice)}</td>
-                <td style='text-align:right;'>{FmtShortDate(line.PoReqDate)}</td>
-                <td style='text-align:right;'>{FmtShortDate(line.RequiredDate)}</td>
-                <td style='text-align:right;'>{FmtQty(line.AvailableQty)}</td>
-                <td style='text-align:right;'>{FmtQty(line.LastPurchQty)}</td>
-                <td style='text-align:right;'>{FmtMoney(line.LastPurchaseRate)}</td>
-                <td style='text-align:right;'>{FmtShortDate(line.LastPurchaseDate)}</td>
-                <td style='text-align:right;'>{FmtMoney(netAmt)}</td>
-            </tr>");
+            itemsSb.AppendLine("<tr>");
+            itemsSb.AppendLine($"  <td class='c'>{i + 1}</td>");
+            itemsSb.AppendLine($"  <td class='c'>{Enc(line.PriorityStatus)}</td>");
+            itemsSb.AppendLine($"  <td>{Enc(line.ItemId)}</td>");
+            itemsSb.AppendLine($"  <td>{Enc(line.SearchName)}</td>");
+            itemsSb.AppendLine($"  <td>{Enc(line.ItemName)}</td>");
+            itemsSb.AppendLine($"  <td class='c'>{Enc(line.Fasset)}</td>");
+            itemsSb.AppendLine($"  <td class='c'>{Enc(line.Unit)}</td>");
+            itemsSb.AppendLine($"  <td class='c'>{FmtQty(line.PurchQty)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtMoney(line.PurchasePrice)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtShortDate(line.PoReqDate)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtShortDate(line.RequiredDate)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtQty(line.AvailableQty)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtQty(line.LastPurchQty)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtMoney(line.LastPurchaseRate)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtShortDate(line.LastPurchaseDate)}</td>");
+            itemsSb.AppendLine($"  <td class='r'>{FmtMoney(netAmt)}</td>");
+            itemsSb.AppendLine("</tr>");
         }
 
         if (reqRows.Count == 0)
         {
-            itemsSb.Append("<tr><td colspan='16' style='text-align:center;'>No PR line items returned.</td></tr>");
+            itemsSb.AppendLine("<tr><td colspan='16' class='c'>No PR line items returned.</td></tr>");
         }
 
-        string logoHtml = string.IsNullOrWhiteSpace(logoDataUri)
-            ? string.Empty
-            : $"<img src='{logoDataUri}' style='max-height:48px;width:auto;vertical-align:middle;margin-right:8px;' />";
+        string logoHtml = !string.IsNullOrWhiteSpace(logoDataUri)
+            ? $"<img src='{logoDataUri}' alt='OES Logo' style='width:0.5in;height:0.5in;object-fit:contain;flex:none;' />"
+            : "<div class='logo-ph'>LOGO</div>";
 
-        string approvalsHtml = BuildApprovalsTable(approvalRow, Enc, FmtDate);
-        string schemaStatus = foundRdlc ? "Reports/Pr.rdlc" : "Fallback schema";
+        bool hideComments = string.IsNullOrWhiteSpace(approvalRow.L1ApproverComments) &&
+                            string.IsNullOrWhiteSpace(approvalRow.L2ApproverComments) &&
+                            string.IsNullOrWhiteSpace(approvalRow.L3ApproverComments);
+        string cmRowClass = hideComments ? " class='hidden'" : string.Empty;
 
-        return $@"
-      <div class='hdr-row'>
-        <div>{logoHtml}<span class='brand'>Orient Energy Systems (Private) Limited</span></div>
-        <div class='local-import'>{Enc(headerRow.LocalImport)}</div>
-      </div>
+        return $$"""
+        <div class='page'>
+          <div class='page-header'>
+            <div class='brand'>
+              {{logoHtml}}
+              <div class='company'>Orient Energy Systems (Private) Limited</div>
+            </div>
+            <div class='local-import'>{{Enc(headerRow.LocalImport)}}</div>
+          </div>
 
-      <div class='banner'>PURCHASE REQUISITON</div>
-      <div class='org-line'>
-        Department : <b>{Enc(headerRow.DCode)} - {Enc(headerRow.Department)}</b> &nbsp;&nbsp;&nbsp;&nbsp;
-        Section : <b>{Enc(headerRow.SCode)} - {Enc(headerRow.SecName)}</b> &nbsp;&nbsp;&nbsp;&nbsp;
-        Location: <b>{Enc(headerRow.LCode)} - {Enc(headerRow.Location)}</b>
-      </div>
+          <div class='wrap'>
+            <div class='bar title'>PURCHASE REQUISITION</div>
+            <div class='dept-line'>Department : <b><span>{{Enc(headerRow.DCode)}}</span> - <span>{{Enc(headerRow.Department)}}</span></b>Section : <b><span>{{Enc(headerRow.SCode)}}</span> - <span>{{Enc(headerRow.SecName)}}</span></b>Location: <b><span>{{Enc(headerRow.LCode)}}</span> - <span>{{Enc(headerRow.Location)}}</span></b></div>
 
-      <div class='sec-bar'>Project &amp; SO Information</div>
-      <table>
-        <tr>
-          <td class='lbl'>Purchase Req No:</td><td><b>{Enc(headerRow.PurchReqId ?? docNo)}</b></td>
-          <td class='lbl'>Purchase Req Date:</td><td>{FmtDate(headerRow.CreatedDateTime)}</td>
-          <td class='lbl'>Procurement Nature:</td><td>{Enc(headerRow.ProcureNature)}</td>
-        </tr>
-        <tr>
-          <td class='lbl'>Project ID:</td><td>{Enc(headerRow.ProjId)}</td>
-          <td class='lbl'>Project Name:</td><td colspan='3'>{Enc(headerRow.ProjName)}</td>
-        </tr>
-        <tr>
-          <td class='lbl'>SO ID:</td><td>{Enc(headerRow.SalesId)}</td>
-          <td class='lbl'>SO Name:</td><td colspan='3'>{Enc(headerRow.SoName)}</td>
-        </tr>
-        <tr>
-          <td class='lbl'>Dept Pool ID:</td><td>{Enc(headerRow.PurchPoolId)}</td>
-          <td class='lbl'>Procurement Pool ID:</td><td colspan='3'>{Enc(headerRow.ProcurePoolId)}</td>
-        </tr>
-        <tr>
-          <td class='lbl'>Sales Person:</td><td>{Enc(headerRow.SalesPerson)}</td>
-          <td class='lbl'>Service Order ID/Name:</td><td colspan='3'>{Enc(headerRow.ServiceOrderId)} - {Enc(headerRow.SvtDescription)}</td>
-        </tr>
-        <tr>
-          <td class='lbl'>Project Head:</td><td>{Enc(headerRow.SalesHead)}</td>
-          <td class='lbl'>Service Object ID/Name:</td><td colspan='3'>{Enc(headerRow.ServiceObjectId)} - {Enc(headerRow.SObDescription)}</td>
-        </tr>
-      </table>
+            <div class='bar sec'>Project &amp; SO Information</div>
+            <table class='bk info'>
+              <colgroup><col style='width:20.1%'><col style='width:19.7%'><col style='width:23.6%'><col style='width:19.6%'><col style='width:17%'></colgroup>
+              <tr>
+                <td class='lbl'>Purchase Req No:</td><td>{{Enc(resolvedPrNo)}}</td>
+                <td class='lbl'>Purchase Req Date:</td><td>{{FmtDate(headerRow.CreatedDateTime)}}</td>
+                <td style='font-size:7pt'><b>Procurement Nature: </b><span>{{Enc(headerRow.ProcureNature)}}</span></td>
+              </tr>
+              <tr>
+                <td class='lbl'>Project ID:</td><td>{{Enc(headerRow.ProjId)}}</td>
+                <td class='lbl'>Project Name:</td><td colspan='2'>{{Enc(headerRow.ProjName)}}</td>
+              </tr>
+              <tr>
+                <td class='lbl'>SO ID:</td><td>{{Enc(headerRow.SalesId)}}</td>
+                <td class='lbl'>SO Name:</td><td colspan='2'>{{Enc(headerRow.SoName)}}</td>
+              </tr>
+              <tr>
+                <td class='lbl'>Dept Pool ID:</td><td>{{Enc(headerRow.PurchPoolId)}}</td>
+                <td class='lbl'>Procurement Pool ID:</td><td colspan='2'>{{Enc(headerRow.ProcurePoolId)}}</td>
+              </tr>
+              <tr>
+                <td class='lbl'>Sales Person:</td><td>{{Enc(headerRow.SalesPerson)}}</td>
+                <td class='lbl'>Service Order ID/Name:</td><td colspan='2'><span>{{Enc(headerRow.ServiceOrderId)}}</span> - <span>{{Enc(headerRow.SvtDescription)}}</span></td>
+              </tr>
+              <tr>
+                <td class='lbl'>Project Head:</td><td>{{Enc(headerRow.SalesHead)}}</td>
+                <td class='lbl'>Service Object ID/ Name:</td><td colspan='2'><span>{{Enc(headerRow.ServiceObjectId)}}</span> - <span>{{Enc(headerRow.SObDescription)}}</span></td>
+              </tr>
+            </table>
 
-      <div class='sec-bar sec-bar-center'>Items Detail</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Sr.#</th>
-            <th>Priority Status</th>
-            <th>ITEM ID</th>
-            <th>Search Name</th>
-            <th>Item Name</th>
-            <th>FA</th>
-            <th>Unit</th>
-            <th>CPQ</th>
-            <th>Target Price</th>
-            <th>Req PO Date</th>
-            <th>Req/Exec Delivery Date</th>
-            <th>Available Stock</th>
-            <th>LPQ</th>
-            <th>LPR</th>
-            <th>LPD</th>
-            <th>Net Amount ({Enc(headerRow.Currency)})</th>
-          </tr>
-        </thead>
-        <tbody>
-          {itemsSb}
-          <tr class='tot-row'>
-            <td colspan='15' style='text-align:right;'>Total Amount</td>
-            <td style='text-align:right;'>{FmtMoney(totalAmount)}</td>
-          </tr>
-        </tbody>
-      </table>
+            <div class='bar sec c'>Items Detail</div>
+            <table class='bk it'>
+              <colgroup>
+                <col style='width:2.7%'><col style='width:5.4%'><col style='width:6.4%'><col style='width:10.1%'><col style='width:13.5%'>
+                <col style='width:2.4%'><col style='width:3.3%'><col style='width:5%'><col style='width:6.8%'><col style='width:6.1%'>
+                <col style='width:5.9%'><col style='width:5.5%'><col style='width:4.8%'><col style='width:5.7%'><col style='width:6.7%'><col style='width:9.5%'>
+              </colgroup>
+              <thead><tr>
+                <th>Sr.#</th><th class='c'>Priority<br>Status</th><th>ITEM ID</th><th>Search Name</th><th>Item Name</th>
+                <th class='c'>FA</th><th class='c'>Unit</th><th class='c'>CPQ</th><th class='c'>Target Price</th>
+                <th class='c'>Req PO Date</th><th class='c'>Req/Exec Delivery Date</th><th class='c'>Available<br>Stock</th>
+                <th class='c'>LPQ</th><th class='c'>LPR</th><th class='c'>LPD</th>
+                <th class='c'>Net Amount<br><span>{{Enc(headerRow.Currency)}}</span></th>
+              </tr></thead>
+              <tbody>{{itemsSb}}</tbody>
+              <tfoot><tr>
+                <td></td><td></td>
+                <td colspan='12' style='text-align:right'>Total Amount&nbsp;&nbsp;&nbsp;</td>
+                <td></td><td class='r' style='text-align:right'>{{FmtMoney(totalAmount)}}</td>
+              </tr></tfoot>
+            </table>
 
-      <div class='sec-bar sec-bar-center'>Electronic Approvals</div>
-      {approvalsHtml}
-
-      <div class='footer'>This document is electronically generated and does not require a signature. ({WebUtility.HtmlEncode(schemaStatus)})</div>";
+            <div class='bar sec c'>Electronic Approvals</div>
+            <table class='appr'>
+              <colgroup><col style='width:37.1%'><col style='width:31.1%'><col style='width:31.8%'></colgroup>
+              <tr><td class='st'>{{Enc(approvalRow.L1Status)}}</td><td class='st'>{{Enc(approvalRow.L2Status)}}</td><td class='st'>{{Enc(approvalRow.L3Status)}}</td></tr>
+              <tr><td class='nm'>{{Enc(approvalRow.L1Name)}}</td><td class='nm'>{{Enc(approvalRow.L2Name)}}</td><td class='nm'>{{Enc(approvalRow.L3Name)}}</td></tr>
+              <tr><td class='ds'>{{Enc(approvalRow.L1Designation)}}</td><td class='ds'>{{Enc(approvalRow.L2Designation)}}</td><td class='ds'>{{Enc(approvalRow.L3Designation)}}</td></tr>
+              <tr><td class='dt'>{{FmtDateTime(approvalRow.L1ActionDateTime)}}</td><td class='dt'>{{FmtDateTime(approvalRow.L2ActionDateTime)}}</td><td class='dt'>{{FmtDateTime(approvalRow.L3ActionDateTime)}}</td></tr>
+              <tr{{cmRowClass}}><td class='cm'>{{Enc(approvalRow.L1ApproverComments)}}</td><td class='cm'>{{Enc(approvalRow.L2ApproverComments)}}</td><td class='cm'>{{Enc(approvalRow.L3ApproverComments)}}</td></tr>
+            </table>
+          </div>
+        </div>
+        """;
     }
-
-    internal static async Task<(bool Found, string? LogoDataUri)> TryReadPrRdlcPublicAsync(CancellationToken ct) =>
-        await TryReadPrRdlcAsync(ct);
 
     private static string BuildPrReportHtml(
         string docNo,
         List<PrReportRow> rows,
-        bool foundRdlc,
-        string? logoDataUri)
+        string? logoDataUri = null)
     {
-        string bodyHtml = BuildPrReportBodyHtml(docNo, rows, foundRdlc, logoDataUri);
+        string bodyHtml = BuildPrReportBodyHtml(docNo, rows, logoDataUri);
 
-        return $@"
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset='utf-8' />
-<style>
-  body {{ font-family: Calibri, Arial, sans-serif; padding: 12px; color: #111827; font-size: 10px; }}
-  .hdr-row {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }}
-  .brand {{ font-size: 17px; font-weight: bold; color: #111827; }}
-  .local-import {{ font-size: 10px; font-weight: bold; text-align: right; }}
-  .banner {{ background: #800000; color: #FFFFFF; font-weight: bold; text-align: center; padding: 5px 8px; font-size: 12px; }}
-  .org-line {{ text-align: center; padding: 5px 4px; font-size: 10px; }}
-  .sec-bar {{ background: #800000; color: #FFFFFF; font-weight: bold; padding: 4px 8px; font-size: 11px; margin-top: 8px; }}
-  .sec-bar-center {{ text-align: center; }}
-  table {{ width: 100%; border-collapse: collapse; }}
-  th, td {{ border: 1px solid #9CA3AF; padding: 3px 4px; }}
-  th {{ background: #F3F4F6; font-weight: bold; }}
-  .lbl {{ font-weight: bold; background: #F9FAFB; }}
-  .tot-row td {{ font-weight: bold; background: #F9FAFB; }}
-  .footer {{ margin-top: 12px; text-align: center; font-size: 9px; font-weight: bold; border-top: 1px dotted #374151; padding-top: 5px; }}
-</style>
-</head>
-<body>
-  {bodyHtml}
-</body>
-</html>";
+        return $$"""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <title>Purchase Requisition - {{Enc(docNo)}}</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <style>
+            @page {
+              size: A4 portrait; margin: 0.25in 0.25in 0.4in;
+              @bottom-center { content: "Page " counter(page) " of " counter(pages); font: 9pt Arial, sans-serif; }
+            }
+            *, *::before, *::after { box-sizing: border-box; }
+            body { margin: 0; background: #e5e5e5; font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; }
+            .page { width: 8.27in; min-height: 11.69in; margin: 0.2in auto; background: #fff; padding: 0.25in; }
+            @media print { body { background: #fff; } .page { margin: 0; padding: 0; width: auto; min-height: 0; } }
+
+            .page-header { display: flex; align-items: center; justify-content: space-between; height: 0.54in; }
+            .brand { display: flex; align-items: center; }
+            .logo-ph { width: 0.5in; height: 0.5in; border: 1px dashed #999; color: #999; font-size: 6pt;
+                       display: flex; align-items: center; justify-content: center; flex: none; }
+            .company { font-family: Calibri, Arial, sans-serif; font-size: 16pt; font-weight: bold; margin-left: 4px; }
+            .local-import { font-size: 8pt; font-weight: bold; text-align: right; align-self: flex-end; padding: 2pt; }
+
+            .wrap { width: 7.63in; margin: 0 auto; }
+            .bar { background: maroon; color: #fff; font-weight: bold; padding: 2pt; }
+            .bar.title { text-align: center; font-size: 10pt; height: 0.21in; line-height: 0.17in; margin-top: 0.05in; }
+            .bar.sec { font-size: 9pt; height: 0.21in; line-height: 0.17in; margin-top: 0.06in; }
+            .bar.sec.c { text-align: center; }
+            .dept-line { text-align: center; font-size: 9pt; margin: 0.06in 0 0.04in; white-space: pre-wrap; }
+            .dept-line b { margin-right: 18px; }
+
+            table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+            td, th { padding: 2pt; vertical-align: top; overflow-wrap: anywhere; }
+            .bk { border: 0.75pt solid #000; }
+            .bk td, .bk th { border: 0.75pt solid #000; }
+            .lbl { font-weight: bold; }
+            .info td { font-size: 8pt; height: 0.19in; }
+
+            .it th { font-size: 6pt; font-weight: bold; text-align: left; vertical-align: middle; height: 0.45in; }
+            .it td { font-size: 5pt; height: 0.25in; }
+            .it th.c, .it td.c { text-align: center; } .it td.r { text-align: right; }
+            .it thead { display: table-header-group; }
+            .it tbody tr { page-break-inside: avoid; }
+            .it tfoot td { font-size: 7pt; font-weight: bold; height: 0.25in; }
+
+            .appr { border: 0.75pt solid #000; }
+            .appr td { text-align: center; padding: 2pt; }
+            .appr .st { font-size: 9pt; font-weight: bold; border-bottom: 1pt dashed #000; }
+            .appr .nm { font-size: 8pt; font-weight: bold; }
+            .appr .ds { font-size: 7pt; }
+            .appr .dt { font-size: 6pt; text-decoration: underline; }
+            .appr .cm { font-size: 6pt; color: red; }
+
+            .hidden { display: none; }
+          </style>
+        </head>
+        <body>
+          {{bodyHtml}}
+        </body>
+        </html>
+        """;
     }
 
     private static bool HasApprover(PrReportRow r) =>
@@ -300,39 +276,30 @@ public sealed class PrReportService : IPrReportService
         !string.IsNullOrWhiteSpace(r.L3Name) || !string.IsNullOrWhiteSpace(r.L4Name) ||
         !string.IsNullOrWhiteSpace(r.L5Name) || !string.IsNullOrWhiteSpace(r.L6Name);
 
-    private static string BuildApprovalsTable(
-        PrReportRow? r,
-        Func<string?, string> enc,
-        Func<DateTime?, string> fmtDate)
-    {
-        r ??= new PrReportRow();
+    private static string FirstNonEmpty(params string?[] values) =>
+        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? string.Empty;
 
-        string CellBlock(string? status, string? name, string? desig, DateTime? dt, string? comments)
-        {
-            string dateHtml = (dt.HasValue && dt.Value.Year > 1900)
-                ? $"<div style='font-size:9px;text-decoration:underline;'>{fmtDate(dt)}</div>"
-                : string.Empty;
-            string commentHtml = !string.IsNullOrWhiteSpace(comments)
-                ? $"<div style='font-size:9px;color:#DC2626;'>{enc(comments)}</div>"
-                : string.Empty;
+    private static string Enc(string? v) =>
+        WebUtility.HtmlEncode((v ?? string.Empty).Trim());
 
-            return $@"
-                <td style='text-align:center;vertical-align:top;'>
-                    <div style='font-weight:bold;border-bottom:1px dashed #374151;padding-bottom:2px;'>{enc(status)}</div>
-                    <div style='font-weight:bold;margin-top:3px;'>{enc(name)}</div>
-                    <div style='font-size:9px;color:#4B5563;'>{enc(desig)}</div>
-                    {dateHtml}
-                    {commentHtml}
-                </td>";
-        }
+    private static string FmtDate(DateTime? d) =>
+        d.HasValue && d.Value != DateTime.MinValue && d.Value.Year > 1900
+            ? d.Value.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)
+            : string.Empty;
 
-        return $@"
-            <table>
-                <tr>
-                    {CellBlock(r.L1Status, r.L1Name, r.L1Designation, r.L1ActionDateTime, r.L1ApproverComments)}
-                    {CellBlock(r.L2Status, r.L2Name, r.L2Designation, r.L2ActionDateTime, r.L2ApproverComments)}
-                    {CellBlock(r.L3Status, r.L3Name, r.L3Designation, r.L3ActionDateTime, r.L3ApproverComments)}
-                </tr>
-            </table>";
-    }
+    private static string FmtShortDate(DateTime? d) =>
+        d.HasValue && d.Value != DateTime.MinValue && d.Value.Year > 1900
+            ? d.Value.ToString("dd-MMM-yy", CultureInfo.InvariantCulture)
+            : string.Empty;
+
+    private static string FmtDateTime(DateTime? d) =>
+        d.HasValue && d.Value != DateTime.MinValue && d.Value.Year > 1900
+            ? $"{d.Value.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)} {d.Value:HH:mm}"
+            : string.Empty;
+
+    private static string FmtMoney(decimal? val) =>
+        (val ?? 0m).ToString("#,0.00;(#,0.00);0.00", CultureInfo.InvariantCulture);
+
+    private static string FmtQty(decimal? val) =>
+        (val ?? 0m).ToString("0.00;(0.00);0.00", CultureInfo.InvariantCulture);
 }

@@ -68,13 +68,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <None Remove="Reports\PO.rdlc" />
-	  <None Remove="Reports\Pr.rdlc" />
-	  <None Remove="Reports\RopReport.rdlc" />
-	  <None Remove="Reports\Travel.rdlc" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Maui" Version="12.0.0" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
@@ -84,13 +77,6 @@
 	<ItemGroup>
 	  <Folder Include="Controls\" />
 	  <Folder Include="Converters\" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <MauiAsset Include="Reports\PO.rdlc" />
-	  <MauiAsset Include="Reports\Pr.rdlc" />
-	  <MauiAsset Include="Reports\RopReport.rdlc" />
-	  <MauiAsset Include="Reports\Travel.rdlc" />
 	</ItemGroup>
 
 

@@ -9,6 +9,9 @@ namespace OrientAnalyticApp.Views;
 
 public partial class ApprovalListPage : ContentPage
 {
+    private const string FriendlyReportErrorMessage =
+        "Something went wrong while loading the report. Please tap Reload to try again.";
+
     private readonly ApprovalListViewModel _viewModel;
     private readonly IPoReportService? _poReportService;
     private readonly IPrReportService? _prReportService;
@@ -186,17 +189,17 @@ public partial class ApprovalListPage : ContentPage
             };
 
 #if ANDROID
-        Dispatcher.Dispatch(() =>
-        {
-            if (webView.Handler?.PlatformView is Android.Webkit.WebView droidWebView)
+            Dispatcher.Dispatch(() =>
             {
-                droidWebView.Settings.BuiltInZoomControls = true;
-                droidWebView.Settings.DisplayZoomControls = false;
-                droidWebView.Settings.SetSupportZoom(true);
-                droidWebView.Settings.UseWideViewPort = true;
-                droidWebView.Settings.LoadWithOverviewMode = true;
-            }
-        });
+                if (webView.Handler?.PlatformView is Android.Webkit.WebView droidWebView)
+                {
+                    droidWebView.Settings.BuiltInZoomControls = true;
+                    droidWebView.Settings.DisplayZoomControls = false;
+                    droidWebView.Settings.SetSupportZoom(true);
+                    droidWebView.Settings.UseWideViewPort = true;
+                    droidWebView.Settings.LoadWithOverviewMode = true;
+                }
+            });
 #endif
         });
     }
@@ -209,7 +212,7 @@ public partial class ApprovalListPage : ContentPage
 
         _reportLoadCts?.Cancel();
         _reportLoadCts?.Dispose();
-        var cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource(Timeout.InfiniteTimeSpan);
         _reportLoadCts = cts;
 
         string targetDocNo = item.DocNo?.Trim() ?? string.Empty;
@@ -232,7 +235,7 @@ public partial class ApprovalListPage : ContentPage
                 };
             }
 
-            string html = await BuildReportHtmlAsync(item);
+            string html = await BuildReportHtmlAsync(item, cts.Token);
 
             if (cts.IsCancellationRequested ||
                 !string.Equals(_viewModel.SelectedItem?.DocNo?.Trim(), targetDocNo, StringComparison.OrdinalIgnoreCase))
@@ -242,18 +245,140 @@ public partial class ApprovalListPage : ContentPage
 
             SetReportHtmlInPreview(html, targetDocNo);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (
+            cts.IsCancellationRequested &&
+            (!_viewModel.IsDocumentPreviewVisible ||
+             !string.Equals(_viewModel.SelectedItem?.DocNo?.Trim(), targetDocNo, StringComparison.OrdinalIgnoreCase)))
         {
-            // Superseded by newer selection
+            // Superseded by newer selection or preview closed
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Report Error", ex.Message, "OK");
+            System.Diagnostics.Debug.WriteLine($"[ApprovalListPage.LoadAndShowSelectedItemReportAsync] {ex}");
+
+            if (!_viewModel.IsDocumentPreviewVisible)
+                return;
+
+            _viewModel.IsDocumentPreviewVisible = false;
+
+            bool reload = await DisplayAlert(
+                "Unable to Load Report",
+                FriendlyReportErrorMessage,
+                "Reload",
+                "Close");
+
+            if (reload &&
+                _viewModel.SelectedItem is not null &&
+                string.Equals(_viewModel.SelectedItem.DocNo?.Trim(), targetDocNo, StringComparison.OrdinalIgnoreCase))
+            {
+                await LoadAndShowSelectedItemReportAsync();
+            }
         }
         finally
         {
             if (ReferenceEquals(_reportLoadCts, cts))
+            {
                 _viewModel.IsOpeningDetails = false;
+                _reportLoadCts = null;
+                cts.Dispose();
+            }
+        }
+    }
+
+    private async Task<string> BuildReportHtmlAsync(ApprovalWorkFlowItem item, CancellationToken ct = default)
+    {
+        string html = string.Empty;
+        string docType = item.Doctype?.Trim() ?? string.Empty;
+        bool isRop = string.Equals(docType, "ROP", StringComparison.OrdinalIgnoreCase)
+                  || string.Equals(docType, "RELEASEOFPAYMENT", StringComparison.OrdinalIgnoreCase);
+        bool isPo = string.Equals(docType, "PO", StringComparison.OrdinalIgnoreCase);
+        bool isPr = string.Equals(docType, "PR", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(docType, "PURCHREQ", StringComparison.OrdinalIgnoreCase);
+        bool isTravel = string.Equals(docType, "TRAVEL", StringComparison.OrdinalIgnoreCase);
+
+        if (isRop && _ropReportService is not null)
+        {
+            var report = await _ropReportService.LoadRopReportAsync(item.DocNo, ct);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+        else if (isPo && _poReportService is not null)
+        {
+            var report = await _poReportService.LoadPoReportAsync(item.DocNo, ct);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+        else if (isPr && _prReportService is not null)
+        {
+            var report = await _prReportService.LoadPrReportAsync(item.DocNo, ct);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+        else if (isTravel && _travelReportService is not null)
+        {
+            var report = await _travelReportService.LoadTravelReportAsync(item.DocNo, ct);
+            html = report?.HtmlPreview ?? string.Empty;
+        }
+
+        if (!string.IsNullOrWhiteSpace(html))
+            return html;
+
+        string docTypeLabel = string.IsNullOrWhiteSpace(item.Doctype) ? "Approval" : item.Doctype;
+        string summaryHtml = WebUtility.HtmlEncode(item.LineItemsDisplay ?? string.Empty).Replace("\n", "<br/>");
+
+        return $@"
+        <html><body style='font-family:sans-serif;padding:24px;'>
+            <h2 style='color:#9C1D1F;margin-bottom:4px;'>Orient Energy Systems</h2>
+            <p style='color:#555;margin-top:0;'>{WebUtility.HtmlEncode(docTypeLabel)} Document — {WebUtility.HtmlEncode(item.DocNo)} ({WebUtility.HtmlEncode(item.Status)})</p>
+            <hr style='border:1px solid #9C1D1F;'/>
+            <h3>{WebUtility.HtmlEncode(item.DisplayTitle)}</h3>
+            <table border='1' cellpadding='8' cellspacing='0' style='width:100%;border-collapse:collapse;font-size:13px;'>
+                <tr><td><b>Requested By</b></td><td>{WebUtility.HtmlEncode(item.SubmitByName)}</td></tr>
+                <tr><td><b>Department</b></td><td>{WebUtility.HtmlEncode(item.DeptName)}</td></tr>
+                <tr><td><b>Date</b></td><td>{WebUtility.HtmlEncode(item.FormattedDocDate)}</td></tr>
+                <tr><td><b>Pool / Project</b></td><td>{WebUtility.HtmlEncode(item.CostCenterDisplay)}</td></tr>
+                <tr><td><b>Vendor / Supplier</b></td><td>{WebUtility.HtmlEncode(item.SupplierDisplay)}</td></tr>
+                <tr><td><b>Total Amount</b></td><td><b>{WebUtility.HtmlEncode(item.FormattedAmount)}</b></td></tr>
+            </table>
+            <h4>Workflow Summary</h4>
+            <p>{summaryHtml}</p>
+            <h4>Remarks</h4>
+            <p>{WebUtility.HtmlEncode(item.RemarksDisplay)}</p>
+        </body></html>";
+    }
+
+    private async void OnPrintDocumentClicked(object? sender, EventArgs e)
+    {
+        var item = _viewModel.SelectedItem;
+        if (item is null)
+            return;
+
+        using var printCts = new CancellationTokenSource(Timeout.InfiniteTimeSpan);
+
+        try
+        {
+            _viewModel.IsOpeningDetails = true;
+            string html = await BuildReportHtmlAsync(item, printCts.Token);
+            SetReportHtmlInPreview(html, item.DocNo);
+
+#if ANDROID
+            var context = Platform.CurrentActivity ?? Android.App.Application.Context;
+            _activePrintWebView = new Android.Webkit.WebView(context);
+            _activePrintWebView.Settings.JavaScriptEnabled = false;
+            _activePrintWebView.Settings.LoadWithOverviewMode = true;
+            _activePrintWebView.Settings.UseWideViewPort = true;
+            _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
+            _activePrintWebView.LoadDataWithBaseURL("https://app.local/", html, "text/html", "UTF-8", null);
+#endif
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[ApprovalListPage.OnPrintDocumentClicked] {ex}");
+            await DisplayAlert(
+                "Unable to Load Report",
+                FriendlyReportErrorMessage,
+                "OK");
+        }
+        finally
+        {
+            _viewModel.IsOpeningDetails = false;
         }
     }
 
@@ -300,114 +425,6 @@ public partial class ApprovalListPage : ContentPage
         catch
         {
             webView.Scale = _previewZoom;
-        }
-    }
-
-    private async Task<string> BuildReportHtmlAsync(ApprovalWorkFlowItem item)
-    {
-        string html = string.Empty;
-        string docType = item.Doctype?.Trim() ?? string.Empty;
-        bool isRop = string.Equals(docType, "ROP", StringComparison.OrdinalIgnoreCase)
-                  || string.Equals(docType, "RELEASEOFPAYMENT", StringComparison.OrdinalIgnoreCase);
-        bool isPo = string.Equals(docType, "PO", StringComparison.OrdinalIgnoreCase);
-        bool isPr = string.Equals(docType, "PR", StringComparison.OrdinalIgnoreCase)
-                 || string.Equals(docType, "PURCHREQ", StringComparison.OrdinalIgnoreCase);
-        bool isTravel = string.Equals(docType, "TRAVEL", StringComparison.OrdinalIgnoreCase);
-
-        if (isRop && _ropReportService is not null)
-        {
-            var report = await _ropReportService.LoadRopReportAsync(item.DocNo);
-            html = report?.HtmlPreview ?? string.Empty;
-        }
-        else if (isPo && _poReportService is not null)
-        {
-            var report = await _poReportService.LoadPoReportAsync(item.DocNo);
-            html = report?.HtmlPreview ?? string.Empty;
-        }
-        else if (isPr && _prReportService is not null)
-        {
-            var report = await _prReportService.LoadPrReportAsync(item.DocNo);
-            html = report?.HtmlPreview ?? string.Empty;
-        }
-        else if (isTravel && _travelReportService is not null)
-        {
-            string travelId = ResolveTravelId(item);
-            //var report = await _travelReportService.LoadTravelReportAsync(travelId);
-            var report = await _travelReportService.LoadTravelReportAsync(item.DocNo);
-            html = report?.HtmlPreview ?? string.Empty;
-        }
-
-        if (!string.IsNullOrWhiteSpace(html))
-            return html;
-
-        string docTypeLabel = string.IsNullOrWhiteSpace(item.Doctype) ? "Approval" : item.Doctype;
-        string summaryHtml = WebUtility.HtmlEncode(item.LineItemsDisplay ?? string.Empty).Replace("\n", "<br/>");
-
-        return $@"
-        <html><body style='font-family:sans-serif;padding:24px;'>
-            <h2 style='color:#9C1D1F;margin-bottom:4px;'>Orient Energy Systems</h2>
-            <p style='color:#555;margin-top:0;'>{WebUtility.HtmlEncode(docTypeLabel)} Document — {WebUtility.HtmlEncode(item.DocNo)} ({WebUtility.HtmlEncode(item.Status)})</p>
-            <hr style='border:1px solid #9C1D1F;'/>
-            <h3>{WebUtility.HtmlEncode(item.DisplayTitle)}</h3>
-            <table border='1' cellpadding='8' cellspacing='0' style='width:100%;border-collapse:collapse;font-size:13px;'>
-                <tr><td><b>Requested By</b></td><td>{WebUtility.HtmlEncode(item.SubmitByName)}</td></tr>
-                <tr><td><b>Department</b></td><td>{WebUtility.HtmlEncode(item.DeptName)}</td></tr>
-                <tr><td><b>Date</b></td><td>{WebUtility.HtmlEncode(item.FormattedDocDate)}</td></tr>
-                <tr><td><b>Pool / Project</b></td><td>{WebUtility.HtmlEncode(item.CostCenterDisplay)}</td></tr>
-                <tr><td><b>Vendor / Supplier</b></td><td>{WebUtility.HtmlEncode(item.SupplierDisplay)}</td></tr>
-                <tr><td><b>Total Amount</b></td><td><b>{WebUtility.HtmlEncode(item.FormattedAmount)}</b></td></tr>
-            </table>
-            <h4>Workflow Summary</h4>
-            <p>{summaryHtml}</p>
-            <h4>Remarks</h4>
-            <p>{WebUtility.HtmlEncode(item.RemarksDisplay)}</p>
-        </body></html>";
-    }
-
-    private static string ResolveTravelId(ApprovalWorkFlowItem item)
-    {
-        string[] candidateProps = { "TravelId", "Id", "RecordId", "RecId", "RequestId", "DocNo" };
-        var type = item.GetType();
-
-        foreach (string propName in candidateProps)
-        {
-            var val = type.GetProperty(propName)?.GetValue(item)?.ToString()?.Trim();
-            if (!string.IsNullOrWhiteSpace(val))
-                return val;
-        }
-
-        return item.DocNo?.Trim() ?? string.Empty;
-    }
-
-    private async void OnPrintDocumentClicked(object? sender, EventArgs e)
-    {
-        var item = _viewModel.SelectedItem;
-        if (item is null)
-            return;
-
-        try
-        {
-            _viewModel.IsOpeningDetails = true;
-            string html = await BuildReportHtmlAsync(item);
-            SetReportHtmlInPreview(html, item.DocNo);
-
-#if ANDROID
-        var context = Platform.CurrentActivity ?? Android.App.Application.Context;
-        _activePrintWebView = new Android.Webkit.WebView(context);
-        _activePrintWebView.Settings.JavaScriptEnabled = false;
-        _activePrintWebView.Settings.LoadWithOverviewMode = true;
-        _activePrintWebView.Settings.UseWideViewPort = true;
-        _activePrintWebView.SetWebViewClient(new PrintWebViewClient(context, item.DocNo, () => _activePrintWebView = null));
-        _activePrintWebView.LoadDataWithBaseURL("https://app.local/", html, "text/html", "UTF-8", null);
-#endif
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Report Error", ex.Message, "OK");
-        }
-        finally
-        {
-            _viewModel.IsOpeningDetails = false;
         }
     }
 

@@ -789,7 +789,7 @@ public sealed class RopReportService : IRopReportService
               .rop-page, .grn-page, .po-page, .pr-page { margin: 0 !important; padding: 0 !important; width: auto !important; min-height: 0 !important; }
             }
 
-            .page-header { display: flex; align-items: center; justify-content: space-between; height: 0.54in; }
+            .page-header { display: flex; align-items: center; justify-content: space-between; height: 0.54in;width: 7.39in; margin: 0 auto; }
             .brand { display: flex; align-items: center; }
             .logo-ph { width: 0.5in; height: 0.5in; border: 1px dashed #999; color: #999; font-size: 6pt; display: flex; align-items: center; justify-content: center; flex: none; }
             .company { font-family: Calibri, Arial, sans-serif; font-size: 16pt; font-weight: bold; margin-left: 4px; }

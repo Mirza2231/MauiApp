@@ -1,5 +1,8 @@
 ﻿using OrientAnalyticApp.Models;
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,17 +13,23 @@ namespace OrientAnalyticApp.Services
 {
     public class ApiServices
     {
+        private const string FriendlyLoadErrorMessage =
+            "Something went wrong while loading records. Please tap Reload to try again.";
+        private const string FriendlyLoginErrorMessage =
+            "Something went wrong while signing in. Please try again.";
+        private const string FriendlyActionErrorMessage =
+            "Something went wrong while updating approval. Please try again.";
+
+        private static readonly TimeSpan RequestTimeout = Timeout.InfiniteTimeSpan;
+
         private readonly HttpClient _httpClient;
         private const string BaseUrl = "https://ep.orient-power.com:86/";
-        //private List<ApprovalWorkFlowItem> _cachedApprovalItems = new();
-        //private string _cachedEmpId = string.Empty;
-        //private Task<List<ApprovalWorkFlowItem>>? _inFlightTask;
-        //private string _inFlightEmpId = string.Empty;
         private readonly Dictionary<string, List<ApprovalWorkFlowItem>> _cachedByKey = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Task<List<ApprovalWorkFlowItem>>> _inFlightByKey = new(StringComparer.OrdinalIgnoreCase);
         private string _cachedEmpId = string.Empty;
         private readonly NetworkStatusService? _networkStatus;
         private const int SlowThresholdMs = 2500;
+
         private static readonly JsonSerializerOptions SafeJsonOptions = new()
         {
             PropertyNameCaseInsensitive = true,
@@ -33,12 +42,12 @@ namespace OrientAnalyticApp.Services
                 new TolerantNullableDateTimeConverter()
             }
         };
+
         public ApiServices(HttpClient httpClient, NetworkStatusService? networkStatus = null)
         {
             _httpClient = httpClient;
             _networkStatus = networkStatus;
-            _httpClient.Timeout = TimeSpan.FromSeconds(60);     
-            _httpClient.Timeout = TimeSpan.FromSeconds(60);
+            _httpClient.Timeout = RequestTimeout;
 
             if (_httpClient.DefaultRequestHeaders.UserAgent.Count == 0)
             {
@@ -53,62 +62,51 @@ namespace OrientAnalyticApp.Services
 
         public async Task<string> LoginAsync(string Email = "", string Password = "")
         {
-            string endpoint = string.Empty;
-
             try
             {
-                endpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/Login?Email={Uri.EscapeDataString(Email ?? string.Empty)}&Password={Uri.EscapeDataString(Password ?? string.Empty)}";
+                string endpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/Login?Email={Uri.EscapeDataString(Email ?? string.Empty)}&Password={Uri.EscapeDataString(Password ?? string.Empty)}";
 
-                string responseBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                return await ExecuteWithNetworkTrackingAsync(async () =>
                 {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                    using var cts = new CancellationTokenSource();
                     using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cts.Token);
                     string body = await response.Content.ReadAsStringAsync(cts.Token);
 
                     if (!response.IsSuccessStatusCode)
                     {
-                        throw new HttpRequestException(
-                            $"API request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}). " +
-                            $"Endpoint: {endpoint}. Response: {body}");
+                        throw new HttpRequestException($"Login failed with status {(int)response.StatusCode}.");
                     }
 
                     return body;
                 });
-
-                return responseBody;
-            }
-            catch (OperationCanceledException ex) when (!ex.CancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException("Server took too long to respond. Please try again.", ex);
             }
             catch (Exception ex)
             {
-                Exception rootException = ex.GetBaseException();
-                string details = rootException == ex
-                    ? ex.Message
-                    : $"{ex.Message} Root cause: {rootException.Message}";
-
-                throw new InvalidOperationException(
-                    $"Unable to connect to login service. {details}", ex);
+                string msg = $"[ApiServices.LoginAsync] {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+                throw new InvalidOperationException(FriendlyLoginErrorMessage, ex);
             }
         }
 
         public async Task<List<ApprovalWorkFlowItem>> GetApprovalWorkFlowDataAsync(
-                    string empId,
-                    string doctype,
-                    bool forceRefresh = false)
+            string empId,
+            string doctype,
+            bool forceRefresh = false)
         {
-            if (string.IsNullOrWhiteSpace(empId) || string.IsNullOrWhiteSpace(doctype))
+            string cleanEmpId = empId?.Trim() ?? string.Empty;
+            string normalizedDoctype = doctype?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(cleanEmpId) || string.IsNullOrWhiteSpace(normalizedDoctype))
                 return new List<ApprovalWorkFlowItem>();
 
-            if (!_cachedEmpId.Equals(empId, StringComparison.OrdinalIgnoreCase))
+            if (!_cachedEmpId.Equals(cleanEmpId, StringComparison.OrdinalIgnoreCase))
             {
                 _cachedByKey.Clear();
-                _cachedEmpId = empId;
+                _cachedEmpId = cleanEmpId;
             }
 
-            string normalizedDoctype = doctype.Trim();
-            string cacheKey = $"{empId.Trim()}_{normalizedDoctype}";
+            string cacheKey = $"{cleanEmpId}_{normalizedDoctype}";
 
             // 1. Instant RAM hit for this doctype
             if (!forceRefresh &&
@@ -121,13 +119,13 @@ namespace OrientAnalyticApp.Services
             // 2. Instant Disk hit when app was closed & reopened (Android & iOS)
             if (!forceRefresh)
             {
-                var diskItems = await LoadFromDiskCacheAsync(empId, normalizedDoctype);
+                var diskItems = await LoadFromDiskCacheAsync(cleanEmpId, normalizedDoctype);
                 if (diskItems.Count > 0)
                 {
                     _cachedByKey[cacheKey] = diskItems;
 
                     // Refresh silently in background so next tap has latest pending records
-                    _ = FetchAndCacheFromApiAsync(empId, normalizedDoctype, cacheKey);
+                    _ = RefreshSilentlyInBackgroundAsync(cleanEmpId, normalizedDoctype, cacheKey);
                     return diskItems;
                 }
             }
@@ -138,7 +136,7 @@ namespace OrientAnalyticApp.Services
                 return await existingTask;
             }
 
-            var fetchTask = FetchAndCacheFromApiAsync(empId, normalizedDoctype, cacheKey);
+            var fetchTask = FetchAndCacheFromApiAsync(cleanEmpId, normalizedDoctype, cacheKey);
             _inFlightByKey[cacheKey] = fetchTask;
 
             try
@@ -151,34 +149,70 @@ namespace OrientAnalyticApp.Services
             }
         }
 
+        private async Task RefreshSilentlyInBackgroundAsync(string empId, string doctype, string cacheKey)
+        {
+            try
+            {
+                await FetchAndCacheFromApiAsync(empId, doctype, cacheKey);
+            }
+            catch (Exception ex)
+            {
+                string msg = $"[ApiServices.BackgroundRefresh] doctype={doctype}, {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+            }
+        }
+
         private async Task<List<ApprovalWorkFlowItem>> FetchAndCacheFromApiAsync(
-                    string empId,
-                    string doctype,
-                    string cacheKey)
+            string empId,
+            string doctype,
+            string cacheKey)
         {
             string endpoint = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App?EmpId={Uri.EscapeDataString(empId.Trim())}&doctype={Uri.EscapeDataString(doctype.Trim())}";
 
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                using var cts = new CancellationTokenSource();
 
-                string rawBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                string rawBody = string.Empty;
+                const int maxAttempts = 3;
+
+                for (int attempt = 1; attempt <= maxAttempts; attempt++)
                 {
-                    using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cts.Token);
-                    string body = await response.Content.ReadAsStringAsync(cts.Token);
-
-                    if (!response.IsSuccessStatusCode)
+                    try
                     {
-                        throw new HttpRequestException(
-                            $"API request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).");
+                        rawBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                        {
+                            using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cts.Token);
+                            string body = await response.Content.ReadAsStringAsync(cts.Token);
+
+                            if (!response.IsSuccessStatusCode)
+                            {
+                                string statusMsg = $"[ApiServices.Fetch] HTTP {(int)response.StatusCode} ({response.ReasonPhrase}) for doctype={doctype}, empId={empId}. Body: {TruncateForLog(body)}";
+                                Console.WriteLine(statusMsg);
+                                System.Diagnostics.Debug.WriteLine(statusMsg);
+                                throw new HttpRequestException($"Approval API failed with status {(int)response.StatusCode}.");
+                            }
+
+                            return body;
+                        });
+                        break;
                     }
+                    catch when (attempt < maxAttempts && !cts.IsCancellationRequested)
+                    {
+                        string retryMsg = $"[ApiServices.Retry] Attempt {attempt} failed for doctype={doctype}, retrying...";
+                        Console.WriteLine(retryMsg);
+                        System.Diagnostics.Debug.WriteLine(retryMsg);
+                        await Task.Delay(attempt * 450, cts.Token);
+                    }
+                }
 
-                    return body;
-                });
+                string trimmedBody = rawBody?.Trim() ?? string.Empty;
 
-                if (string.IsNullOrWhiteSpace(rawBody) ||
-                    rawBody.Trim().Equals("[]", StringComparison.Ordinal) ||
-                    rawBody.Trim().Equals("null", StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrWhiteSpace(trimmedBody) ||
+                    trimmedBody.Equals("[]", StringComparison.Ordinal) ||
+                    trimmedBody.Equals("{}", StringComparison.Ordinal) ||
+                    trimmedBody.Equals("null", StringComparison.OrdinalIgnoreCase))
                 {
                     var emptyList = new List<ApprovalWorkFlowItem>();
                     _cachedByKey[cacheKey] = emptyList;
@@ -188,40 +222,67 @@ namespace OrientAnalyticApp.Services
 
                 List<ApprovalWorkFlowItem> items = await Task.Run(() =>
                 {
-                    using JsonDocument doc = JsonDocument.Parse(rawBody);
-                    List<ApprovalWorkFlowItem> parsed = ParseApprovalItems(doc.RootElement, SafeJsonOptions);
-
-                    var validItems = new List<ApprovalWorkFlowItem>(parsed.Count);
-                    foreach (var item in parsed)
+                    try
                     {
-                        if (item != null && (item.DocNo != "N/A" || item.RequestId.HasValue || item.Id.HasValue))
-                        {
-                            _ = item.SearchIndex;
-                            validItems.Add(item);
-                        }
-                    }
+                        using JsonDocument doc = JsonDocument.Parse(trimmedBody);
+                        List<ApprovalWorkFlowItem> parsed = ParseApprovalItems(doc.RootElement, SafeJsonOptions);
 
-                    return validItems;
-                }, cts.Token);
+                        if (parsed.Count == 0)
+                            return new List<ApprovalWorkFlowItem>();
+
+                        var validItems = new List<ApprovalWorkFlowItem>(parsed.Count);
+                        foreach (var item in parsed)
+                        {
+                            if (item == null)
+                                continue;
+
+                            try
+                            {
+                                if (item.DocNo != "N/A" || item.RequestId.HasValue || item.Id.HasValue)
+                                {
+                                    _ = item.SearchIndex;
+                                    validItems.Add(item);
+                                }
+                            }
+                            catch (Exception itemEx)
+                            {
+                                string itemMsg = $"[ApiServices.ItemSkip] doctype={doctype}, err={itemEx}";
+                                Console.WriteLine(itemMsg);
+                                System.Diagnostics.Debug.WriteLine(itemMsg);
+                            }
+                        }
+
+                        return validItems;
+                    }
+                    catch (Exception parseEx)
+                    {
+                        string parseMsg = $"[ApiServices.JsonParse] doctype={doctype}, err={parseEx}, body={TruncateForLog(trimmedBody)}";
+                        Console.WriteLine(parseMsg);
+                        System.Diagnostics.Debug.WriteLine(parseMsg);
+                        throw;
+                    }
+                });
 
                 _cachedByKey[cacheKey] = items;
                 _ = SaveToDiskCacheAsync(empId, doctype, items);
 
                 return items;
             }
-            catch (OperationCanceledException ex) when (!ex.CancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException("Server took too long to respond. Please try again.", ex);
-            }
             catch (Exception ex)
             {
-                Exception rootException = ex.GetBaseException();
-                string details = rootException == ex
-                    ? $"{ex.Message}\n{ex.StackTrace}"
-                    : $"{ex.Message} Root cause: {rootException.Message}\n{rootException.StackTrace}";
-
-                throw new InvalidOperationException($"Unable to load approval records. {details}", ex);
+                string errMsg = $"[ApiServices.FetchAndCacheFromApiAsync] doctype={doctype}, empId={empId} => {ex}";
+                Console.WriteLine(errMsg);
+                System.Diagnostics.Debug.WriteLine(errMsg);
+                throw new InvalidOperationException(FriendlyLoadErrorMessage, ex);
             }
+        }
+
+        private static string TruncateForLog(string? text, int maxLength = 400)
+        {
+            if (string.IsNullOrEmpty(text))
+                return "<empty>";
+
+            return text.Length <= maxLength ? text : text[..maxLength] + "...";
         }
 
         private static string GetCacheFilePath(string empId, string doctype)
@@ -314,6 +375,36 @@ namespace OrientAnalyticApp.Services
 
             if (root.ValueKind == JsonValueKind.Object)
             {
+                if (root.TryGetProperty("count", out JsonElement countProp) &&
+                    countProp.ValueKind == JsonValueKind.Number &&
+                    countProp.TryGetInt32(out int countVal) &&
+                    countVal == 0)
+                {
+                    return new List<ApprovalWorkFlowItem>();
+                }
+
+                if (root.TryGetProperty("data", out JsonElement dataProp))
+                {
+                    if (dataProp.ValueKind == JsonValueKind.Null)
+                        return new List<ApprovalWorkFlowItem>();
+
+                    if (dataProp.ValueKind == JsonValueKind.Array)
+                    {
+                        return dataProp.Deserialize<List<ApprovalWorkFlowItem>>(options)
+                               ?? new List<ApprovalWorkFlowItem>();
+                    }
+
+                    if (dataProp.ValueKind == JsonValueKind.String)
+                    {
+                        string? nested = dataProp.GetString();
+                        if (string.IsNullOrWhiteSpace(nested) || nested.Trim() is "[]" or "null")
+                            return new List<ApprovalWorkFlowItem>();
+
+                        using JsonDocument nestedDoc = JsonDocument.Parse(nested);
+                        return ParseApprovalItems(nestedDoc.RootElement, options);
+                    }
+                }
+
                 foreach (JsonProperty prop in root.EnumerateObject())
                 {
                     if (prop.Value.ValueKind == JsonValueKind.Array)
@@ -335,8 +426,6 @@ namespace OrientAnalyticApp.Services
 
         public async Task<string> UpdateApprovalDataAsync(string token, string remarks, string command, string Employee)
         {
-            string endpoint = string.Empty;
-
             try
             {
                 string safeToken = Uri.EscapeDataString(token ?? string.Empty);
@@ -345,59 +434,61 @@ namespace OrientAnalyticApp.Services
                 string safeEmployeeId = Uri.EscapeDataString(Employee ?? string.Empty);
 
                 string baseUrl = BaseUrl.TrimEnd('/');
-                endpoint = $"{baseUrl}/approval/ApprovalData/ApprovalUpdate?token={safeToken}&remarks={safeRemarks}&command={safeCommand}&employee={safeEmployeeId}";
+                string endpoint = $"{baseUrl}/approval/ApprovalData/ApprovalUpdate?token={safeToken}&remarks={safeRemarks}&command={safeCommand}&employee={safeEmployeeId}";
 
-                string responseBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                return await ExecuteWithNetworkTrackingAsync(async () =>
                 {
                     using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                    using var cts = new CancellationTokenSource();
 
                     using HttpResponseMessage response = await _httpClient.SendAsync(request, cts.Token);
                     string body = await response.Content.ReadAsStringAsync(cts.Token);
 
                     if (!response.IsSuccessStatusCode)
                     {
-                        throw new HttpRequestException(
-                            $"API request failed with status {(int)response.StatusCode} ({response.StatusCode}).\n" +
-                            $"Endpoint: {endpoint}\nResponse: {body}");
+                        throw new HttpRequestException($"Approval update failed with status {(int)response.StatusCode}.");
                     }
 
                     return body;
                 });
-
-                return responseBody;
-            }
-            catch (OperationCanceledException ex) when (!ex.CancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException("Server took too long to respond. Please try again.", ex);
             }
             catch (Exception ex)
             {
-                Exception rootException = ex.GetBaseException();
-                string details = rootException == ex ? ex.Message : $"{ex.Message} Root cause: {rootException.Message}";
-
-                throw new InvalidOperationException($"Unable to process approval data. Details: {details}", ex);
+                string msg = $"[ApiServices.UpdateApprovalDataAsync] {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+                throw new InvalidOperationException(FriendlyActionErrorMessage, ex);
             }
         }
 
         public async Task<string> PowerLoginAsync(string email, string password)
         {
-            string url = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/PowerLogin?Email={Uri.EscapeDataString(email)}&Password={Uri.EscapeDataString(password)}";
-
-            return await ExecuteWithNetworkTrackingAsync(async () =>
+            try
             {
-                using var response = await _httpClient.GetAsync(url);
-                string responseBody = await response.Content.ReadAsStringAsync();
+                string url = $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/PowerLogin?Email={Uri.EscapeDataString(email ?? string.Empty)}&Password={Uri.EscapeDataString(password ?? string.Empty)}";
 
-                if (!response.IsSuccessStatusCode)
+                return await ExecuteWithNetworkTrackingAsync(async () =>
                 {
-                    throw new Exception($"PowerLogin failed ({(int)response.StatusCode}): {responseBody}");
-                }
+                    using var cts = new CancellationTokenSource();
+                    using var response = await _httpClient.GetAsync(url, cts.Token);
+                    string responseBody = await response.Content.ReadAsStringAsync(cts.Token);
 
-                return responseBody;
-            });
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        throw new HttpRequestException($"PowerLogin failed with status {(int)response.StatusCode}.");
+                    }
+
+                    return responseBody;
+                });
+            }
+            catch (Exception ex)
+            {
+                string msg = $"[ApiServices.PowerLoginAsync] {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+                throw new InvalidOperationException(FriendlyLoginErrorMessage, ex);
+            }
         }
-
 
         private async Task<T> ExecuteWithNetworkTrackingAsync<T>(Func<Task<T>> action)
         {
@@ -555,7 +646,5 @@ namespace OrientAnalyticApp.Services
                 else writer.WriteNullValue();
             }
         }
-
-
     }
 }

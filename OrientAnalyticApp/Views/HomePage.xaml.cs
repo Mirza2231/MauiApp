@@ -19,6 +19,7 @@ public partial class HomePage : ContentPage
         base.OnAppearing();
         _viewModel.IsBusy = false;
         _viewModel.LoadUserProfile();
+        _viewModel.LoadDummyRecentActivities();
         _viewModel.StartClock();
 
         if (!string.IsNullOrWhiteSpace(ApprovalNotificationState.PendingNavigationDoctype))

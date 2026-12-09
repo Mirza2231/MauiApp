@@ -50,7 +50,8 @@ public sealed class PrReportService : IPrReportService
             throw new InvalidOperationException($"Failed to load PR report data for {cleanDocNo}.");
 
         List<PrReportRow> rows = response.Data ?? new List<PrReportRow>();
-        string html = BuildPrReportHtml(cleanDocNo, rows, logoDataUri: null);
+        string? logoDataUri = await TryLoadLogoDataUriAsync(ct);
+        string html = BuildPrReportHtml(cleanDocNo, rows, logoDataUri);
 
         return new PrReportResult
         {
@@ -269,6 +270,80 @@ public sealed class PrReportService : IPrReportService
         </body>
         </html>
         """;
+    }
+
+    private static async Task<string?> TryLoadLogoDataUriAsync(CancellationToken ct)
+    {
+        string[] imageFileNames =
+        {
+            "oes_logo.png",
+            "oes_logo.jpg",
+            "oes_logo.jpeg",
+            "logo.png",
+            "logo.jpg",
+            "logo.jpeg"
+        };
+
+        foreach (string fileName in imageFileNames)
+        {
+            try
+            {
+                string diskPath = Path.Combine(AppContext.BaseDirectory, "Resources", "Images", fileName);
+                if (File.Exists(diskPath))
+                {
+                    byte[] bytes = await File.ReadAllBytesAsync(diskPath, ct);
+                    string mime = Path.GetExtension(fileName).ToLowerInvariant() is ".jpg" or ".jpeg"
+                        ? "image/jpeg"
+                        : "image/png";
+                    return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+                }
+            }
+            catch
+            {
+                // Try next
+            }
+        }
+
+#if ANDROID
+        foreach (string fileName in imageFileNames)
+        {
+            string resourceName = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(resourceName))
+                continue;
+
+            try
+            {
+                var context = Platform.CurrentActivity ?? Android.App.Application.Context;
+                int resId = context.Resources?.GetIdentifier(resourceName, "drawable", context.PackageName) ?? 0;
+                if (resId == 0)
+                    continue;
+
+                using var drawable = AndroidX.Core.Content.ContextCompat.GetDrawable(context, resId);
+                if (drawable is null)
+                    continue;
+
+                int width = drawable.IntrinsicWidth > 0 ? drawable.IntrinsicWidth : 120;
+                int height = drawable.IntrinsicHeight > 0 ? drawable.IntrinsicHeight : 120;
+
+                using var bitmap = Android.Graphics.Bitmap.CreateBitmap(width, height, Android.Graphics.Bitmap.Config.Argb8888!);
+                using var canvas = new Android.Graphics.Canvas(bitmap);
+                drawable.SetBounds(0, 0, canvas.Width, canvas.Height);
+                drawable.Draw(canvas);
+
+                using var ms = new MemoryStream();
+                await bitmap.CompressAsync(Android.Graphics.Bitmap.CompressFormat.Png!, 90, ms);
+                byte[] bytes = ms.ToArray();
+                if (bytes.Length > 0)
+                    return $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+            }
+            catch
+            {
+                // Try next
+            }
+        }
+#endif
+
+        return null;
     }
 
     private static bool HasApprover(PrReportRow r) =>

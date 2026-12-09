@@ -18,6 +18,7 @@ public partial class ApprovalListViewModel : ObservableObject
     private List<ApprovalWorkFlowItem> _currentMatchedItems = new();
     private CancellationTokenSource? _searchCts;
     private bool _isLoadingMore;
+    private bool _isFetchInProgress;
     private string? _pendingTargetDocNo;
 
     [ObservableProperty]
@@ -83,7 +84,6 @@ public partial class ApprovalListViewModel : ObservableObject
 
         _pendingTargetDocNo = value.Trim();
 
-        // If Doctype was already set and data already finished loading, open immediately
         if (!string.IsNullOrWhiteSpace(Doctype) && !IsLoading && _allDoctypeItems.Count > 0)
         {
             _ = TryOpenPendingTargetDocAsync();
@@ -145,7 +145,6 @@ public partial class ApprovalListViewModel : ObservableObject
         if (match is null)
             return;
 
-        // Clear target state first so closing the modal won't re-trigger it
         _pendingTargetDocNo = null;
         DocNo = string.Empty;
 
@@ -248,44 +247,77 @@ public partial class ApprovalListViewModel : ObservableObject
 
     public async Task LoadDataAsync(bool forceRefresh = false)
     {
-        if (IsLoading && !forceRefresh)
+        if (_isFetchInProgress)
             return;
+
+        _searchCts?.Cancel();
+        _isFetchInProgress = true;
 
         try
         {
-            IsLoading = true;
+            bool shouldForce = forceRefresh;
 
-            string empId = _sessionService.UserId ?? string.Empty;
-            string targetDoctype = Doctype?.Trim() ?? string.Empty;
+            while (true)
+            {
+                try
+                {
+                    IsLoading = true;
+                    IsEmpty = false;
 
-            var records = await _apiServices.GetApprovalWorkFlowDataAsync(
-                empId,
-                doctype: targetDoctype,
-                forceRefresh: forceRefresh);
+                    string empId = _sessionService.UserId?.Trim() ?? string.Empty;
+                    string targetDoctype = Doctype?.Trim() ?? string.Empty;
 
-            _allDoctypeItems = string.IsNullOrWhiteSpace(targetDoctype)
-                ? records
-                : records
-                    .Where(x => string.IsNullOrWhiteSpace(x.Doctype) ||
-                                x.Doctype.Trim().Equals(targetDoctype, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                    var records = await _apiServices.GetApprovalWorkFlowDataAsync(
+                        empId,
+                        doctype: targetDoctype,
+                        forceRefresh: shouldForce);
 
-            await ApplySearchFilterAsync(SearchText, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _allDoctypeItems.Clear();
-            _currentMatchedItems.Clear();
-            FilteredItems.Clear();
-            IsEmpty = true;
-            EmptyMessage = "No data found";
-            UpdateBadgeCount();
+                    _allDoctypeItems = string.IsNullOrWhiteSpace(targetDoctype)
+                        ? records
+                        : records
+                            .Where(x => string.IsNullOrWhiteSpace(x.Doctype) ||
+                                        x.Doctype.Trim().Equals(targetDoctype, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
 
-            await Shell.Current.DisplayAlert("Error", ex.Message, "OK");
+                    await ApplySearchFilterAsync(SearchText, CancellationToken.None);
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ApprovalListViewModel.LoadDataAsync] {ex}");
+
+                    _allDoctypeItems.Clear();
+                    _currentMatchedItems.Clear();
+                    FilteredItems.Clear();
+                    IsEmpty = true;
+                    EmptyMessage = "Something went wrong. Pull down or tap Reload to try again.";
+                    UpdateBadgeCount();
+
+                    IsLoading = false;
+                    IsRefreshing = false;
+
+                    bool reload = false;
+                    if (Shell.Current is not null)
+                    {
+                        reload = await Shell.Current.DisplayAlert(
+                            "Unable to Load",
+                            "Something went wrong while loading records. Please reload and try again.",
+                            "Reload",
+                            "Close");
+                    }
+
+                    if (!reload)
+                        break;
+
+                    shouldForce = true;
+                }
+            }
         }
         finally
         {
+            _isFetchInProgress = false;
             IsLoading = false;
+            IsRefreshing = false;
         }
     }
 
@@ -353,6 +385,12 @@ public partial class ApprovalListViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync()
     {
+        if (_isFetchInProgress)
+        {
+            IsRefreshing = false;
+            return;
+        }
+
         IsRefreshing = true;
         try
         {
@@ -388,20 +426,16 @@ public partial class ApprovalListViewModel : ObservableObject
                 await Browser.Default.OpenAsync(uri, BrowserLaunchMode.SystemPreferred);
             }
         }
-        catch (NotSupportedException)
+        catch
         {
             try
             {
                 await Browser.Default.OpenAsync(uri, BrowserLaunchMode.SystemPreferred);
             }
-            catch (Exception ex)
+            catch
             {
-                await Shell.Current.DisplayAlert("Error", $"Unable to open the link: {ex.Message}", "OK");
+                await Shell.Current.DisplayAlert("Error", "Unable to open the link right now. Please try again.", "OK");
             }
-        }
-        catch (Exception ex)
-        {
-            await Shell.Current.DisplayAlert("Error", $"Unable to open the link: {ex.Message}", "OK");
         }
     }
 }

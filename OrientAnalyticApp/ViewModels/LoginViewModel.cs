@@ -8,6 +8,9 @@ namespace OrientAnalyticApp.ViewModels;
 
 public partial class LoginViewModel : ObservableObject
 {
+    private const string FriendlyLoginFailedMessage =
+        "Something went wrong while signing in. Please try again.";
+
     private readonly ApiServices _apiServices;
     private readonly ISessionService _sessionService;
     private readonly IApprovalNotificationService? _notificationService;
@@ -22,11 +25,10 @@ public partial class LoginViewModel : ObservableObject
 
     [ObservableProperty]
     private string _password = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PasswordEyeIcon))]
     private bool _isPasswordHidden = true;
-
-
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
@@ -40,15 +42,14 @@ public partial class LoginViewModel : ObservableObject
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     public LoginViewModel(
-            ApiServices apiServices,
-            ISessionService sessionService,
-            IApprovalNotificationService? notificationService = null)
+        ApiServices apiServices,
+        ISessionService sessionService,
+        IApprovalNotificationService? notificationService = null)
     {
         _apiServices = apiServices;
         _sessionService = sessionService;
         _notificationService = notificationService;
     }
-
 
     public string PasswordEyeIcon => IsPasswordHidden ? "ic_eye.png" : "ic_eye_off.png";
 
@@ -66,7 +67,10 @@ public partial class LoginViewModel : ObservableObject
 
         ErrorMessage = string.Empty;
 
-        if (string.IsNullOrWhiteSpace(this.Username) || string.IsNullOrWhiteSpace(this.Password))
+        string trimmedInput = (this.Username ?? string.Empty).Trim();
+        string rawPassword = this.Password ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(trimmedInput) || string.IsNullOrWhiteSpace(rawPassword))
         {
             ErrorMessage = "Please enter both email/username and password.";
             return;
@@ -76,12 +80,14 @@ public partial class LoginViewModel : ObservableObject
         {
             IsBusy = true;
 
-            string trimmedInput = this.Username.Trim();
             string rawResponse;
+            const string adminPrefix = "admin:";
 
-            if (trimmedInput.StartsWith("admin:", StringComparison.OrdinalIgnoreCase))
+            if (trimmedInput.StartsWith(adminPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                string targetEmail = trimmedInput.Substring("admin:".Length).Trim();
+                string targetEmail = trimmedInput.Length > adminPrefix.Length
+                    ? trimmedInput[adminPrefix.Length..].Trim()
+                    : string.Empty;
 
                 if (string.IsNullOrWhiteSpace(targetEmail))
                 {
@@ -89,19 +95,25 @@ public partial class LoginViewModel : ObservableObject
                     return;
                 }
 
-                rawResponse = await _apiServices.PowerLoginAsync(targetEmail, this.Password);
+                rawResponse = await _apiServices.PowerLoginAsync(targetEmail, rawPassword);
             }
             else
             {
-                rawResponse = await _apiServices.LoginAsync(trimmedInput, this.Password);
+                rawResponse = await _apiServices.LoginAsync(trimmedInput, rawPassword);
             }
 
-            var result = JsonSerializer.Deserialize<LoginResponse>(rawResponse, JsonOptions);
+            if (string.IsNullOrWhiteSpace(rawResponse))
+            {
+                ErrorMessage = FriendlyLoginFailedMessage;
+                return;
+            }
+
+            LoginResponse? result = JsonSerializer.Deserialize<LoginResponse>(rawResponse, JsonOptions);
 
             if (result is null || !result.Success)
             {
                 ErrorMessage = !string.IsNullOrWhiteSpace(result?.Message)
-                    ? result.Message
+                    ? result.Message.Trim()
                     : "Invalid email or password.";
                 return;
             }
@@ -120,11 +132,15 @@ public partial class LoginViewModel : ObservableObject
             ErrorMessage = string.Empty;
 
             // Navigate to HomePage and clear LoginPage from back stack
-            await Shell.Current.GoToAsync("//HomePage");
+            if (Shell.Current is not null)
+            {
+                await Shell.Current.GoToAsync("//HomePage");
+            }
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            System.Diagnostics.Debug.WriteLine($"[LoginViewModel.LoginAsync] {ex}");
+            ErrorMessage = FriendlyLoginFailedMessage;
         }
         finally
         {

@@ -29,6 +29,10 @@ namespace OrientAnalyticApp.Services
         private string _cachedEmpId = string.Empty;
         private readonly NetworkStatusService? _networkStatus;
         private const int SlowThresholdMs = 2500;
+        private readonly Dictionary<string, List<ApprovalWorkFlowItem>> _nonPendingCachedByKey = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task<List<ApprovalWorkFlowItem>>> _nonPendingInFlightByKey = new(StringComparer.OrdinalIgnoreCase);
+        private string _nonPendingCachedEmpId = string.Empty;
+
 
         private static readonly JsonSerializerOptions SafeJsonOptions = new()
         {
@@ -353,6 +357,8 @@ namespace OrientAnalyticApp.Services
 
             _cachedByKey.Clear();
             _cachedEmpId = string.Empty;
+            _nonPendingCachedByKey.Clear();
+            _nonPendingCachedEmpId = string.Empty;
         }
 
         private static List<ApprovalWorkFlowItem> ParseApprovalItems(JsonElement root, JsonSerializerOptions options)
@@ -531,6 +537,350 @@ namespace OrientAnalyticApp.Services
                     _networkStatus?.RefreshConnectivityState();
                 }
             }
+        }
+
+
+        public async Task<List<ApprovalWorkFlowItem>> GetNonPendingApprovalWorkFlowDataAsync(
+            string empId,
+            string doctype,
+            bool forceRefresh = false)
+        {
+            string cleanEmpId = empId?.Trim() ?? string.Empty;
+            string normalizedDoctype = doctype?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(cleanEmpId) || string.IsNullOrWhiteSpace(normalizedDoctype))
+                return new List<ApprovalWorkFlowItem>();
+
+            if (!_nonPendingCachedEmpId.Equals(cleanEmpId, StringComparison.OrdinalIgnoreCase))
+            {
+                _nonPendingCachedByKey.Clear();
+                _nonPendingCachedEmpId = cleanEmpId;
+            }
+
+            string cacheKey = $"{cleanEmpId}_{normalizedDoctype}_NONPENDING";
+
+            if (!forceRefresh &&
+                _nonPendingCachedByKey.TryGetValue(cacheKey, out var ramItems) &&
+                ramItems.Count > 0)
+            {
+                return ramItems;
+            }
+
+            if (!forceRefresh)
+            {
+                var diskItems = await LoadFromDiskCacheAsync(cleanEmpId, $"{normalizedDoctype}_NONPENDING");
+                if (diskItems.Count > 0)
+                {
+                    _nonPendingCachedByKey[cacheKey] = diskItems;
+                    _ = RefreshNonPendingSilentlyInBackgroundAsync(cleanEmpId, normalizedDoctype, cacheKey);
+                    return diskItems;
+                }
+            }
+
+            if (_nonPendingInFlightByKey.TryGetValue(cacheKey, out var existingTask))
+            {
+                return await existingTask;
+            }
+
+            var fetchTask = FetchNonPendingFromApiAsync(cleanEmpId, normalizedDoctype, cacheKey);
+            _nonPendingInFlightByKey[cacheKey] = fetchTask;
+
+            try
+            {
+                return await fetchTask;
+            }
+            finally
+            {
+                _nonPendingInFlightByKey.Remove(cacheKey);
+            }
+        }
+
+        private async Task RefreshNonPendingSilentlyInBackgroundAsync(string empId, string doctype, string cacheKey)
+        {
+            try
+            {
+                await FetchNonPendingFromApiAsync(empId, doctype, cacheKey);
+            }
+            catch (Exception ex)
+            {
+                string msg = $"[ApiServices.NonPendingBackgroundRefresh] doctype={doctype}, {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+            }
+        }
+
+        private async Task<List<ApprovalWorkFlowItem>> FetchNonPendingFromApiAsync(
+            string empId,
+            string doctype,
+            string cacheKey)
+        {
+            string endpoint =
+                $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetApprovalData_App_NON_Pending?EmpId={Uri.EscapeDataString(empId.Trim())}&DocType={Uri.EscapeDataString(doctype.Trim())}";
+
+            try
+            {
+                using var cts = new CancellationTokenSource();
+                string rawBody = string.Empty;
+                const int maxAttempts = 3;
+
+                for (int attempt = 1; attempt <= maxAttempts; attempt++)
+                {
+                    try
+                    {
+                        rawBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                        {
+                            using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cts.Token);
+                            string body = await response.Content.ReadAsStringAsync(cts.Token);
+
+                            if (!response.IsSuccessStatusCode)
+                            {
+                                string statusMsg = $"[ApiServices.FetchNonPending] HTTP {(int)response.StatusCode} ({response.ReasonPhrase}) for doctype={doctype}, empId={empId}. Body: {TruncateForLog(body)}";
+                                Console.WriteLine(statusMsg);
+                                System.Diagnostics.Debug.WriteLine(statusMsg);
+                                throw new HttpRequestException($"Non-pending approval API failed with status {(int)response.StatusCode}.");
+                            }
+
+                            return body;
+                        });
+                        break;
+                    }
+                    catch when (attempt < maxAttempts && !cts.IsCancellationRequested)
+                    {
+                        await Task.Delay(attempt * 450, cts.Token);
+                    }
+                }
+
+                string trimmedBody = rawBody?.Trim() ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(trimmedBody) ||
+                    trimmedBody.Equals("[]", StringComparison.Ordinal) ||
+                    trimmedBody.Equals("{}", StringComparison.Ordinal) ||
+                    trimmedBody.Equals("null", StringComparison.OrdinalIgnoreCase))
+                {
+                    var emptyList = new List<ApprovalWorkFlowItem>();
+                    _nonPendingCachedByKey[cacheKey] = emptyList;
+                    _ = SaveToDiskCacheAsync(empId, $"{doctype}_NONPENDING", emptyList);
+                    return emptyList;
+                }
+
+                List<ApprovalWorkFlowItem> items = await Task.Run(() =>
+                {
+                    using JsonDocument doc = JsonDocument.Parse(trimmedBody);
+                    List<ApprovalWorkFlowItem> parsed = ParseApprovalItems(doc.RootElement, SafeJsonOptions);
+
+                    if (parsed.Count == 0)
+                        return new List<ApprovalWorkFlowItem>();
+
+                    var validItems = new List<ApprovalWorkFlowItem>(parsed.Count);
+                    foreach (var item in parsed)
+                    {
+                        if (item == null)
+                            continue;
+
+                        if (item.DocNo != "N/A" || item.RequestId.HasValue || item.Id.HasValue)
+                        {
+                            _ = item.SearchIndex;
+                            validItems.Add(item);
+                        }
+                    }
+
+                    return validItems;
+                });
+
+                _nonPendingCachedByKey[cacheKey] = items;
+                _ = SaveToDiskCacheAsync(empId, $"{doctype}_NONPENDING", items);
+
+                return items;
+            }
+            catch (Exception ex)
+            {
+                string errMsg = $"[ApiServices.FetchNonPendingFromApiAsync] doctype={doctype}, empId={empId} => {ex}";
+                Console.WriteLine(errMsg);
+                System.Diagnostics.Debug.WriteLine(errMsg);
+                throw new InvalidOperationException(FriendlyLoadErrorMessage, ex);
+            }
+        }
+
+
+        public async Task<List<ApprovalCountItem>> GetEmployeeApprovalCountAsync(
+            string empId,
+            CancellationToken ct = default)
+        {
+            string cleanEmpId = empId?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(cleanEmpId))
+                return new List<ApprovalCountItem>();
+
+            string endpoint =
+                $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetEmployeeApprovalCount?EmpId={Uri.EscapeDataString(cleanEmpId)}";
+
+            try
+            {
+                string rawBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                {
+                    using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, ct);
+                    string body = await response.Content.ReadAsStringAsync(ct);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        string statusMsg = $"[ApiServices.GetEmployeeApprovalCountAsync] HTTP {(int)response.StatusCode} for empId={cleanEmpId}. Body: {TruncateForLog(body)}";
+                        Console.WriteLine(statusMsg);
+                        System.Diagnostics.Debug.WriteLine(statusMsg);
+                        throw new HttpRequestException($"Approval count API failed with status {(int)response.StatusCode}.");
+                    }
+
+                    return body;
+                });
+
+                string trimmed = rawBody?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(trimmed) ||
+                    trimmed.Equals("null", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new List<ApprovalCountItem>();
+                }
+
+                ApprovalCountResponse? payload = JsonSerializer.Deserialize<ApprovalCountResponse>(trimmed, SafeJsonOptions);
+                return payload?.Data ?? new List<ApprovalCountItem>();
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                string errMsg = $"[ApiServices.GetEmployeeApprovalCountAsync] empId={cleanEmpId} => {ex}";
+                Console.WriteLine(errMsg);
+                System.Diagnostics.Debug.WriteLine(errMsg);
+                throw new InvalidOperationException(FriendlyLoadErrorMessage, ex);
+            }
+        }
+
+
+        public sealed class ApprovalWorkflowUpdateResult
+        {
+            public bool Success { get; set; }
+            public bool Warning { get; set; }
+            public string Message { get; set; } = string.Empty;
+        }
+
+        public async Task<ApprovalWorkflowUpdateResult> ApprovalUpdateAsync(
+            string token,
+            string remarks,
+            string command,
+            string employeeId,
+            string timeValue,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedCommand = command?.Trim().ToUpperInvariant() switch
+            {
+                "REJECT" => "Reject",
+                "RETURN" => "Return",
+                _ => "Approve"
+            };
+
+            string safeTime = FormatTimeSpanParam(timeValue);
+
+            string url =
+                $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/ApprovalUpdate" +
+                $"?Token={Uri.EscapeDataString(token ?? string.Empty)}" +
+                $"&Remarks={Uri.EscapeDataString(remarks ?? string.Empty)}" +
+                $"&Command={Uri.EscapeDataString(normalizedCommand)}" +
+                $"&Employee={Uri.EscapeDataString(employeeId ?? string.Empty)}" +
+                $"&Time={Uri.EscapeDataString(safeTime)}";
+
+            System.Diagnostics.Debug.WriteLine($"[ApprovalUpdateAsync] POST URL => {url}");
+
+            try
+            {
+                string rawBody = await ExecuteWithNetworkTrackingAsync(async () =>
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                    using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+                    string body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[ApprovalUpdateAsync] HTTP {(int)response.StatusCode} Body => {body}");
+                        throw new HttpRequestException($"ApprovalUpdate failed with status {(int)response.StatusCode}.");
+                    }
+
+                    return body;
+                });
+
+                using JsonDocument doc = JsonDocument.Parse(rawBody);
+                var root = doc.RootElement;
+
+                bool success = TryGetBoolCaseInsensitive(root, "success");
+                bool warning = TryGetBoolCaseInsensitive(root, "Warning");
+                string message = TryGetStringCaseInsensitive(root, "message");
+
+                return new ApprovalWorkflowUpdateResult
+                {
+                    Success = success,
+                    Warning = warning,
+                    Message = message
+                };
+            }
+            catch (Exception ex)
+            {
+                string msg = $"[ApiServices.ApprovalUpdateAsync] {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+                throw new InvalidOperationException(FriendlyActionErrorMessage, ex);
+            }
+        }
+
+        private static string FormatTimeSpanParam(string? rawDuration)
+        {
+            TimeSpan maxSqlTime = new(23, 59, 59);
+            TimeSpan result = TimeSpan.Zero;
+
+            if (!string.IsNullOrWhiteSpace(rawDuration) &&
+                !string.Equals(rawDuration.Trim(), "N/A", StringComparison.OrdinalIgnoreCase))
+            {
+                string cleaned = rawDuration.Trim();
+
+                if (TimeSpan.TryParse(cleaned, out TimeSpan parsedTs))
+                {
+                    result = parsedTs;
+                }
+                else if (int.TryParse(cleaned, out int seconds) && seconds >= 0)
+                {
+                    result = TimeSpan.FromSeconds(seconds);
+                }
+            }
+
+            if (result < TimeSpan.Zero)
+                result = TimeSpan.Zero;
+
+            if (result > maxSqlTime)
+                result = maxSqlTime;
+
+            return result.ToString(@"hh\:mm\:ss");
+        }
+
+
+        private static bool TryGetBoolCaseInsensitive(JsonElement obj, string propName)
+        {
+            foreach (var prop in obj.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, propName, StringComparison.OrdinalIgnoreCase))
+                    return prop.Value.ValueKind == JsonValueKind.True;
+            }
+            return false;
+        }
+
+        private static string TryGetStringCaseInsensitive(JsonElement obj, string propName)
+        {
+            foreach (var prop in obj.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, propName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return prop.Value.ValueKind == JsonValueKind.String
+                        ? prop.Value.GetString() ?? string.Empty
+                        : prop.Value.ToString();
+                }
+            }
+            return string.Empty;
         }
 
         public class TolerantStringConverter : JsonConverter<string>

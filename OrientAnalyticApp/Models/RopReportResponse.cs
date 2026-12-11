@@ -3,6 +3,7 @@
 namespace OrientAnalyticApp.Models;
 
 public class RopReportResponse
+
 {
     [JsonPropertyName("success")]
     public bool Success { get; set; }
@@ -14,13 +15,13 @@ public class RopReportResponse
     public List<RopDataRow> RopData { get; set; } = new();
 
     [JsonPropertyName("POData")]
-    public List<PoDataRow> PoData { get; set; } = new();
+    public List<List<PoDataRow>> PoData { get; set; } = new();
 
     [JsonPropertyName("GRNData")]
-    public List<GrnDataRow> GrnData { get; set; } = new();
+    public List<List<GrnDataRow>> GrnData { get; set; } = new();
 
     [JsonPropertyName("PRData")]
-    public List<PrDataRow> PrData { get; set; } = new();
+    public List<List<PrDataRow>> PrData { get; set; } = new();
 }
 
 public class RopDataRow

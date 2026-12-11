@@ -7,323 +7,454 @@
              x:Class="OrientAnalyticApp.Views.HomePage"
              x:DataType="vm:HomeViewModel"
              Shell.NavBarIsVisible="False"
-             BackgroundColor="{DynamicResource HeaderGradientEnd}">
+             BackgroundColor="{DynamicResource SheetBackground}">
+
+    <ContentPage.Resources>
+        <Color x:Key="StatusApproved">#16A34A</Color>
+        <Color x:Key="StatusPending">#D97706</Color>
+        <Color x:Key="StatusRejected">#DC2626</Color>
+
+        <!-- Fixed soft pastel icon backgrounds: stay light in BOTH light & dark themes,
+             so dark PNG icons are always visible -->
+        <Color x:Key="TintPR">#E0E9FF</Color>
+        <Color x:Key="TintPO">#DCF5E6</Color>
+        <Color x:Key="TintROP">#D6F3F7</Color>
+        <Color x:Key="TintTravel">#E9E4FC</Color>
+        <Color x:Key="TintLeave">#FBE3EE</Color>
+        <Color x:Key="TintPayment">#FDF0D5</Color>
+
+        <Style x:Key="SectionTitle" TargetType="Label">
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
+        <Style x:Key="HeaderButton" TargetType="Border">
+            <Setter Property="HeightRequest" Value="30" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="Stroke" Value="#40FFFFFF" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 15" />
+            <Setter Property="BackgroundColor" Value="#1AFFFFFF" />
+        </Style>
+
+        <Style x:Key="HeaderButtonText" TargetType="Label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource TextOnPrimary}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
+        <!-- Module icon squircle -->
+        <Style x:Key="ModuleIcon" TargetType="Border">
+            <Setter Property="WidthRequest" Value="50" />
+            <Setter Property="HeightRequest" Value="50" />
+            <Setter Property="Padding" Value="13" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 17" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="Shadow">
+                <Shadow Brush="#0F172A" Opacity="0.10" Radius="10" Offset="0,4" />
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModuleLabel" TargetType="Label">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
+            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="LineBreakMode" Value="TailTruncation" />
+        </Style>
+
+        <Style x:Key="StatName" TargetType="Label">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
+        <Style x:Key="StatCount" TargetType="Label">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="HorizontalTextAlignment" Value="End" />
+        </Style>
+
+        <Style x:Key="StatPercent" TargetType="Label">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="HorizontalTextAlignment" Value="End" />
+            <Setter Property="MinimumWidthRequest" Value="32" />
+        </Style>
+    </ContentPage.Resources>
 
     <Grid>
-        <!-- MAIN HOME DASHBOARD -->
-        <Grid RowDefinitions="Auto, *">
-            <Grid.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="{DynamicResource HeaderGradientStart}" Offset="0.0" />
-                    <GradientStop Color="{DynamicResource HeaderGradientEnd}" Offset="1.0" />
-                </LinearGradientBrush>
-            </Grid.Background>
+        <!-- ===================== MAIN: fits on one screen ===================== -->
+        <Grid RowDefinitions="Auto, Auto, Auto, *">
 
-            <!-- 1. Brand Header Area -->
-            <VerticalStackLayout Grid.Row="0"
-                                 Padding="20,16,20,20"
-                                 Spacing="10">
+            <!-- ========== ROW 0: HEADER ========== -->
+            <Border Grid.Row="0"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 0,0,28,28"
+                    Padding="18,12,18,54">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="{DynamicResource HeaderGradientStart}" Offset="0.0" />
+                        <GradientStop Color="{DynamicResource HeaderGradientEnd}" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Border.Background>
 
-                <!-- Logo + Title + Stacked Logout & Theme Buttons -->
-                <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10">
-                    <Border Grid.Column="0"
-                            WidthRequest="44"
-                            HeightRequest="44"
-                            Padding="6"
-                            StrokeShape="RoundRectangle 12"
-                            StrokeThickness="0"
-                            BackgroundColor="{DynamicResource IconBoxBackground}"
-                            VerticalOptions="Center">
-                        <Image Source="oes_logo.png" Aspect="AspectFit" />
+                <Grid RowDefinitions="Auto, Auto" RowSpacing="14">
+                    <!-- Decorative rings -->
+                    <Ellipse Grid.RowSpan="2"
+                             WidthRequest="210" HeightRequest="210"
+                             Stroke="#14FFFFFF" StrokeThickness="26"
+                             HorizontalOptions="End" VerticalOptions="Start"
+                             Margin="0,-105,-85,0" InputTransparent="True" />
+                    <Ellipse Grid.RowSpan="2"
+                             WidthRequest="70" HeightRequest="70"
+                             Stroke="#0FFFFFFF" StrokeThickness="10"
+                             HorizontalOptions="Start" VerticalOptions="End"
+                             Margin="-30,0,0,-60" InputTransparent="True" />
+
+                    <!-- Brand + clock -->
+                    <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10">
+                        <Border Grid.Column="0"
+                                WidthRequest="38" HeightRequest="38"
+                                Padding="5"
+                                StrokeShape="RoundRectangle 11"
+                                Stroke="#40FFFFFF" StrokeThickness="1"
+                                BackgroundColor="#FFFFFF"
+                                VerticalOptions="Center">
+                            <Image Source="oes_logo.png" Aspect="AspectFit" />
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="0">
+                            <Label Text="Orient Analytic App"
+                                   FontSize="15"
+                                   FontAttributes="Bold"
+                                   TextColor="{DynamicResource TextOnPrimary}"
+                                   LineBreakMode="TailTruncation" />
+                            <Label Text="ORIENT ENERGY SYSTEMS"
+                                   FontSize="9"
+                                   CharacterSpacing="1.3"
+                                   TextColor="{DynamicResource HeaderSubtitleText}"
+                                   LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+
+                        <Border Grid.Column="2"
+                                Padding="11,5"
+                                Stroke="#33FFFFFF" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                BackgroundColor="#14FFFFFF"
+                                VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="0">
+                                <Label Text="{Binding CurrentTime}"
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextOnPrimary}"
+                                       HorizontalOptions="End" />
+                                <Label Text="{Binding CurrentDayDate}"
+                                       FontSize="9"
+                                       TextColor="{DynamicResource HeaderSubtitleText}"
+                                       HorizontalOptions="End" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <!-- Greeting + pending summary + actions -->
+                    <Grid Grid.Row="1" ColumnDefinitions="*, Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="0">
+                                <Label Text="Welcome,"
+                                       FontSize="11.5"
+                                       TextColor="{DynamicResource HeaderSubtitleText}" />
+                                <Label Text="{Binding UserName}"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextOnPrimary}"
+                                       LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="7" VerticalOptions="Center">
+                            <Border Style="{StaticResource HeaderButton}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenThemePickerCommand}" />
+                                </Border.GestureRecognizers>
+                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center" HorizontalOptions="Center">
+                                    <Ellipse WidthRequest="9" HeightRequest="9"
+                                             Fill="{DynamicResource Primary}"
+                                             Stroke="{DynamicResource TextOnPrimary}"
+                                             StrokeThickness="1.5"
+                                             VerticalOptions="Center" />
+                                    <Label Text="Theme" Style="{StaticResource HeaderButtonText}" />
+                                </HorizontalStackLayout>
+                            </Border>
+
+                            <Border Style="{StaticResource HeaderButton}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding LogoutCommand}" />
+                                </Border.GestureRecognizers>
+                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center" HorizontalOptions="Center">
+                                    <Image Source="ic_logout.png" WidthRequest="11" HeightRequest="11" VerticalOptions="Center" />
+                                    <Label Text="Logout" Style="{StaticResource HeaderButtonText}" />
+                                </HorizontalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ========== ROW 1: FLOATING ANALYTICS CARD ========== -->
+            <Border Grid.Row="1"
+                    Margin="14,-42,14,0"
+                    Padding="12,11,12,12"
+                    BackgroundColor="{DynamicResource CardBackground}"
+                    Stroke="{DynamicResource BorderSubtle}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20">
+                <Border.Shadow>
+                    <Shadow Brush="#0F172A" Opacity="0.15" Radius="22" Offset="0,8" />
+                </Border.Shadow>
+
+                <VerticalStackLayout Spacing="9">
+                    <!-- Title + module -->
+                    <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8">
+                        <Border Grid.Column="0" WidthRequest="4" HeightRequest="18"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 2"
+                                BackgroundColor="{DynamicResource Primary}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Approval Analytics" FontSize="14" FontAttributes="Bold"
+                               TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                        <Label Grid.Column="2"
+                               Text="{Binding SelectedChartModule, StringFormat='{0}'}"
+                               FontSize="11" FontAttributes="Bold"
+                               TextColor="{DynamicResource Primary}"
+                               VerticalOptions="Center" />
+                    </Grid>
+
+                    <!-- Segmented chip tray -->
+                    <Border Padding="3" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                            BackgroundColor="{DynamicResource TileBackground}">
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding ChartFilterOptions}" Spacing="3">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Border Padding="12,4" StrokeThickness="0" StrokeShape="RoundRectangle 9"
+                                                BackgroundColor="{DynamicResource CardBackground}">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, Path=SelectChartModuleCommand}"
+                                                                      CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="{Binding .}" FontSize="10.5" FontAttributes="Bold"
+                                                   TextColor="{DynamicResource TextPrimary}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </ScrollView>
                     </Border>
 
-                    <VerticalStackLayout Grid.Column="1"
-                                         VerticalOptions="Center"
-                                         Spacing="2">
-                        <Label Text="Orient Analytic App"
-                               FontSize="16"
-                               FontAttributes="Bold"
-                               TextColor="{DynamicResource TextOnPrimary}"
-                               LineBreakMode="TailTruncation" />
-                        <Label Text="Orient Energy Systems"
-                               FontSize="11.5"
-                               TextColor="{DynamicResource HeaderSubtitleText}"
-                               LineBreakMode="TailTruncation" />
-                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="96, *" ColumnSpacing="14">
+                        <!-- Donut -->
+                        <Grid Grid.Column="0" WidthRequest="96" HeightRequest="96" VerticalOptions="Center">
+                            <GraphicsView x:Name="ApprovalDonutView" WidthRequest="96" HeightRequest="96" />
+                            <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center"
+                                                 InputTransparent="True" Spacing="0">
+                                <Label Text="" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Center" />
+                                <Label Text="" FontSize="8.5" TextColor="{DynamicResource TextSecondary}" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Grid>
 
-                    <!-- Stacked Action Buttons: Logout on Top, Theme Below -->
-                    <VerticalStackLayout Grid.Column="2"
-                                         Spacing="5"
-                                         VerticalOptions="Center"
-                                         HorizontalOptions="End">
-                        <!-- Logout Button -->
-                        <Border Padding="11,5"
-                                Stroke="#55FFFFFF"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 16"
-                                BackgroundColor="#24000000"
-                                HorizontalOptions="Fill">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding LogoutCommand}" />
-                            </Border.GestureRecognizers>
-                            <HorizontalStackLayout Spacing="5"
-                                                   HorizontalOptions="Center"
-                                                   VerticalOptions="Center">
-                                <Image Source="ic_logout.png" WidthRequest="13" HeightRequest="13" />
-                                <Label Text="Logout"
-                                       FontSize="11"
-                                       FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextOnPrimary}" />
-                            </HorizontalStackLayout>
-                        </Border>
+                        <!-- Legend rows with dividers -->
+                        <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                            <Grid ColumnDefinitions="Auto, *, Auto, 38" ColumnSpacing="8" Padding="0,6">
+                                <Border Grid.Column="0" WidthRequest="10" HeightRequest="10"
+                                        StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                                        BackgroundColor="{StaticResource StatusApproved}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="Approved" FontSize="12" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding ApprovedCount}" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                <Label Grid.Column="3" Text="{Binding ApprovedPercentText}" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource StatusApproved}" HorizontalTextAlignment="End" VerticalOptions="Center" />
+                            </Grid>
+                            <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" />
 
-                        <!-- Theme Switcher Button (Below Logout) -->
-                        <Border Padding="11,5"
-                                Stroke="#55FFFFFF"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 16"
-                                BackgroundColor="#24000000"
-                                HorizontalOptions="Fill">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding OpenThemePickerCommand}" />
-                            </Border.GestureRecognizers>
-                            <HorizontalStackLayout Spacing="5"
-                                                   HorizontalOptions="Center"
-                                                   VerticalOptions="Center">
-                                <Ellipse WidthRequest="9"
-                                         HeightRequest="9"
-                                         Fill="{DynamicResource Primary}"
-                                         Stroke="{DynamicResource TextOnPrimary}"
-                                         StrokeThickness="1.2"
-                                         VerticalOptions="Center" />
-                                <Label Text="Theme"
-                                       FontSize="11"
-                                       FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextOnPrimary}" />
-                            </HorizontalStackLayout>
-                        </Border>
-                    </VerticalStackLayout>
+                            <Grid ColumnDefinitions="Auto, *, Auto, 38" ColumnSpacing="8" Padding="0,6">
+                                <Border Grid.Column="0" WidthRequest="10" HeightRequest="10"
+                                        StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                                        BackgroundColor="{StaticResource StatusPending}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="Pending" FontSize="12" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding PendingCount}" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                <Label Grid.Column="3" Text="{Binding PendingPercentText}" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource StatusPending}" HorizontalTextAlignment="End" VerticalOptions="Center" />
+                            </Grid>
+                            <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" />
+
+                            <Grid ColumnDefinitions="Auto, *, Auto, 38" ColumnSpacing="8" Padding="0,6">
+                                <Border Grid.Column="0" WidthRequest="10" HeightRequest="10"
+                                        StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                                        BackgroundColor="{StaticResource StatusRejected}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="Rejected" FontSize="12" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding RejectedCount}" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                <Label Grid.Column="3" Text="{Binding RejectedPercentText}" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource StatusRejected}" HorizontalTextAlignment="End" VerticalOptions="Center" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- ========== ROW 2: MODULES (one row of 6) ========== -->
+            <VerticalStackLayout Grid.Row="2" Padding="14,16,14,0" Spacing="10">
+                <Grid ColumnDefinitions="Auto, *" ColumnSpacing="8" Margin="2,0">
+                    <BoxView Grid.Column="0" WidthRequest="3" HeightRequest="14" CornerRadius="1.5"
+                             Color="{DynamicResource Primary}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="Modules" Style="{StaticResource SectionTitle}" />
                 </Grid>
 
-                <!-- User & Live Clock Row -->
-                <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12" Margin="0,2,0,0">
-                    <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="End">
-                        <Label Text="Welcome,"
-                               FontSize="12"
-                               TextColor="{DynamicResource HeaderSubtitleText}" />
-
-                        <Label Text="{Binding UserName}"
-                               FontSize="14"
-                               FontAttributes="Bold"
-                               TextColor="{DynamicResource TextOnPrimary}"
-                               LineBreakMode="TailTruncation" />
+                <Grid ColumnDefinitions="*, *, *, *, *, *" ColumnSpacing="4">
+                    <!-- PR -->
+                    <VerticalStackLayout Grid.Column="0" Spacing="7">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="PR" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource ModuleIcon}" BackgroundColor="{StaticResource TintPR}">
+                            <Image Source="ic_pr.png" Aspect="AspectFit" />
+                        </Border>
+                        <Label Text="PR" Style="{StaticResource ModuleLabel}" />
                     </VerticalStackLayout>
 
-                    <VerticalStackLayout Grid.Column="1"
-                                         VerticalOptions="End"
-                                         HorizontalOptions="End"
-                                         Spacing="1">
-                        <Label Text="{Binding CurrentTime}"
-                               FontSize="15"
-                               FontAttributes="Bold"
-                               TextColor="{DynamicResource TextOnPrimary}"
-                               HorizontalOptions="End" />
-                        <Label Text="{Binding CurrentDayDate}"
-                               FontSize="11"
-                               TextColor="{DynamicResource HeaderSubtitleText}"
-                               HorizontalOptions="End" />
+                    <!-- PO -->
+                    <VerticalStackLayout Grid.Column="1" Spacing="7">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="PO" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource ModuleIcon}" BackgroundColor="{StaticResource TintPO}">
+                            <Image Source="ic_po.png" Aspect="AspectFit" />
+                        </Border>
+                        <Label Text="PO" Style="{StaticResource ModuleLabel}" />
+                    </VerticalStackLayout>
+
+                    <!-- ROP -->
+                    <VerticalStackLayout Grid.Column="2" Spacing="7">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="ROP" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource ModuleIcon}" BackgroundColor="{StaticResource TintROP}">
+                            <Image Source="ic_rop.png" Aspect="AspectFit" />
+                        </Border>
+                        <Label Text="ROP" Style="{StaticResource ModuleLabel}" />
+                    </VerticalStackLayout>
+
+                    <!-- Travel -->
+                    <VerticalStackLayout Grid.Column="3" Spacing="7">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Travel" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource ModuleIcon}" BackgroundColor="{StaticResource TintTravel}">
+                            <Image Source="ic_travel.png" Aspect="AspectFit" />
+                        </Border>
+                        <Label Text="Travel" Style="{StaticResource ModuleLabel}" />
+                    </VerticalStackLayout>
+
+                    <!-- Leave -->
+                    <VerticalStackLayout Grid.Column="4" Spacing="7">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Leave Request" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource ModuleIcon}" BackgroundColor="{StaticResource TintLeave}">
+                            <Image Source="ic_leave.png" Aspect="AspectFit" />
+                        </Border>
+                        <Label Text="Leave" Style="{StaticResource ModuleLabel}" />
+                    </VerticalStackLayout>
+
+                    <!-- Payment -->
+                    <VerticalStackLayout Grid.Column="5" Spacing="7">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Payment" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource ModuleIcon}" BackgroundColor="{StaticResource TintPayment}">
+                            <Image Source="ic_payment.png" Aspect="AspectFit" />
+                        </Border>
+                        <Label Text="Payment" Style="{StaticResource ModuleLabel}" />
                     </VerticalStackLayout>
                 </Grid>
             </VerticalStackLayout>
 
-            <!-- 2. Curved Bottom Sheet: Fixed Module Tabs on Top, Scrollable Recent Activity Below -->
-            <Border Grid.Row="1"
-        BackgroundColor="{DynamicResource SheetBackground}"
-        StrokeThickness="0"
-        StrokeShape="RoundRectangle 30,30,0,0"
-        Padding="14,16,14,14">
-
-                <Grid RowDefinitions="Auto, Auto, *" RowSpacing="12">
-
-                    <!-- FIXED: 6-Module Grid -->
-                    <VerticalStackLayout Grid.Row="0" Spacing="8">
-                        <Label Text="SELECT MODULE"
-                   FontSize="11"
+            <!-- ========== ROW 3: RECENT ACTIVITY (fills remaining space) ========== -->
+            <Grid Grid.Row="3" RowDefinitions="Auto, *" Padding="14,14,14,12" RowSpacing="9">
+                <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8" Margin="2,0">
+                    <BoxView Grid.Column="0" WidthRequest="3" HeightRequest="14" CornerRadius="1.5"
+                 Color="{DynamicResource Primary}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="Recent Activity" Style="{StaticResource SectionTitle}" />
+                    <Border Grid.Column="2"
+                Padding="9,3"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 9"
+                BackgroundColor="{DynamicResource Primary}"
+                VerticalOptions="Center">
+                        <Label Text="Last 4 days"
+                   FontSize="10"
                    FontAttributes="Bold"
-                   CharacterSpacing="1.2"
-                   TextColor="{DynamicResource TextSecondary}"
-                   Margin="6,0,6,0" />
+                   TextColor="{DynamicResource TextOnPrimary}" />
+                    </Border>
+                </Grid>
 
-                        <Grid ColumnDefinitions="*, *, *"
-                  RowDefinitions="Auto, Auto"
-                  ColumnSpacing="10"
-                  RowSpacing="10">
+                <Border Grid.Row="1"
+            Padding="0"
+            BackgroundColor="{DynamicResource CardBackground}"
+            Stroke="{DynamicResource BorderSubtle}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 18">
+                    <Border.Shadow>
+                        <Shadow Brush="#0F172A" Opacity="0.07" Radius="12" Offset="0,4" />
+                    </Border.Shadow>
 
-                            <!-- Row 0, Col 0: PR -->
-                            <Border Grid.Row="0" Grid.Column="0"
-                        Padding="8,12"
-                        MinimumHeightRequest="102"
-                        BackgroundColor="{DynamicResource TileBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 18">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="PR" />
-                                </Border.GestureRecognizers>
-                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
-                                    <Border WidthRequest="42" HeightRequest="42" Padding="9" StrokeShape="RoundRectangle 13" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1" BackgroundColor="{DynamicResource IconBoxBackground}" HorizontalOptions="Center">
-                                        <Image Source="ic_pr.png" Aspect="AspectFit" />
-                                    </Border>
-                                    <Label Text="PR" FontSize="12.5" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
-                                    <Label Text="Purchase Req." FontSize="9.5" TextColor="{DynamicResource TextSecondary}" HorizontalTextAlignment="Center" />
-                                </VerticalStackLayout>
-                            </Border>
-
-                            <!-- Row 0, Col 1: PO -->
-                            <Border Grid.Row="0" Grid.Column="1"
-                        Padding="8,12"
-                        MinimumHeightRequest="102"
-                        BackgroundColor="{DynamicResource TileBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 18">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="PO" />
-                                </Border.GestureRecognizers>
-                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
-                                    <Border WidthRequest="42" HeightRequest="42" Padding="9" StrokeShape="RoundRectangle 13" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1" BackgroundColor="{DynamicResource IconBoxBackground}" HorizontalOptions="Center">
-                                        <Image Source="ic_po.png" Aspect="AspectFit" />
-                                    </Border>
-                                    <Label Text="PO" FontSize="12.5" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
-                                    <Label Text="Purchase Order" FontSize="9.5" TextColor="{DynamicResource TextSecondary}" HorizontalTextAlignment="Center" />
-                                </VerticalStackLayout>
-                            </Border>
-
-                            <!-- Row 0, Col 2: ROP -->
-                            <Border Grid.Row="0" Grid.Column="2"
-                        Padding="8,12"
-                        MinimumHeightRequest="102"
-                        BackgroundColor="{DynamicResource TileBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 18">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="ROP" />
-                                </Border.GestureRecognizers>
-                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
-                                    <Border WidthRequest="42" HeightRequest="42" Padding="9" StrokeShape="RoundRectangle 13" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1" BackgroundColor="{DynamicResource IconBoxBackground}" HorizontalOptions="Center">
-                                        <Image Source="ic_rop.png" Aspect="AspectFit" />
-                                    </Border>
-                                    <Label Text="ROP" FontSize="12.5" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
-                                    <Label Text="Reorder Point" FontSize="9.5" TextColor="{DynamicResource TextSecondary}" HorizontalTextAlignment="Center" />
-                                </VerticalStackLayout>
-                            </Border>
-
-                            <!-- Row 1, Col 0: Travel -->
-                            <Border Grid.Row="1" Grid.Column="0"
-                        Padding="8,12"
-                        MinimumHeightRequest="102"
-                        BackgroundColor="{DynamicResource TileBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 18">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Travel" />
-                                </Border.GestureRecognizers>
-                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
-                                    <Border WidthRequest="42" HeightRequest="42" Padding="9" StrokeShape="RoundRectangle 13" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1" BackgroundColor="{DynamicResource IconBoxBackground}" HorizontalOptions="Center">
-                                        <Image Source="ic_travel.png" Aspect="AspectFit" />
-                                    </Border>
-                                    <Label Text="Travel" FontSize="12.5" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
-                                    <Label Text="Travel Req." FontSize="9.5" TextColor="{DynamicResource TextSecondary}" HorizontalTextAlignment="Center" />
-                                </VerticalStackLayout>
-                            </Border>
-
-                            <!-- Row 1, Col 1: Leave Request -->
-                            <Border Grid.Row="1" Grid.Column="1"
-                        Padding="8,12"
-                        MinimumHeightRequest="102"
-                        BackgroundColor="{DynamicResource TileBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 18">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Leave Request" />
-                                </Border.GestureRecognizers>
-                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
-                                    <Border WidthRequest="42" HeightRequest="42" Padding="9" StrokeShape="RoundRectangle 13" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1" BackgroundColor="{DynamicResource IconBoxBackground}" HorizontalOptions="Center">
-                                        <Image Source="ic_leave.png" Aspect="AspectFit" />
-                                    </Border>
-                                    <Label Text="Leave Request" FontSize="12.5" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
-                                    <Label Text="HR Leave" FontSize="9.5" TextColor="{DynamicResource TextSecondary}" HorizontalTextAlignment="Center" />
-                                </VerticalStackLayout>
-                            </Border>
-
-                            <!-- Row 1, Col 2: Payment -->
-                            <Border Grid.Row="1" Grid.Column="2"
-                        Padding="8,12"
-                        MinimumHeightRequest="102"
-                        BackgroundColor="{DynamicResource TileBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 18">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenApprovalCategoryCommand}" CommandParameter="Payment" />
-                                </Border.GestureRecognizers>
-                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
-                                    <Border WidthRequest="42" HeightRequest="42" Padding="9" StrokeShape="RoundRectangle 13" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1" BackgroundColor="{DynamicResource IconBoxBackground}" HorizontalOptions="Center">
-                                        <Image Source="ic_payment.png" Aspect="AspectFit" />
-                                    </Border>
-                                    <Label Text="Payment" FontSize="12.5" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
-                                    <Label Text="Vouchers" FontSize="9.5" TextColor="{DynamicResource TextSecondary}" HorizontalTextAlignment="Center" />
-                                </VerticalStackLayout>
-                            </Border>
-
-                        </Grid>
-                    </VerticalStackLayout>
-
-                    <!-- FIXED: Recent Activity Header -->
-                    <Grid Grid.Row="1" ColumnDefinitions="*, Auto" Margin="6,2,6,0">
-                        <Label Grid.Column="0"
-                   Text="RECENT ACTIVITY"
-                   FontSize="11"
-                   FontAttributes="Bold"
-                   CharacterSpacing="1.2"
-                   TextColor="{DynamicResource TextSecondary}"
-                   VerticalOptions="Center" />
-                        <Label Grid.Column="1"
-                   Text="Last 4 Days"
-                   FontSize="10.5"
-                   FontAttributes="Bold"
-                   TextColor="{DynamicResource TextSecondary}"
-                   VerticalOptions="Center" />
-                    </Grid>
-
-                    <!-- SCROLLABLE ONLY: Minimal Flat Activity Rows -->
-                    <CollectionView Grid.Row="2"
-                        ItemsSource="{Binding RecentActivities}"
+                    <CollectionView ItemsSource="{Binding RecentActivities}"
                         SelectionMode="None"
                         VerticalScrollBarVisibility="Never">
                         <CollectionView.ItemsLayout>
-                            <LinearItemsLayout Orientation="Vertical" ItemSpacing="6" />
+                            <LinearItemsLayout Orientation="Vertical" />
                         </CollectionView.ItemsLayout>
+
+                        <CollectionView.EmptyView>
+                            <Label Text="No recent activity"
+                       FontSize="12"
+                       TextColor="{DynamicResource TextSecondary}"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center" />
+                        </CollectionView.EmptyView>
 
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="models:RecentActivityItem">
-                                <Border BackgroundColor="{DynamicResource TileBackground}"
-                            Stroke="{DynamicResource BorderSubtle}"
-                            StrokeThickness="0.8"
-                            StrokeShape="RoundRectangle 12"
-                            Padding="12,9">
-                                    <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10">
-                                        <Ellipse Grid.Column="0"
-                                     WidthRequest="8"
-                                     HeightRequest="8"
-                                     Fill="{Binding BadgeTextColor}"
-                                     VerticalOptions="Center" />
+                                <Grid RowDefinitions="Auto, 1" Padding="0">
+                                    <!-- Row Content -->
+                                    <Grid Grid.Row="0"
+                              ColumnDefinitions="Auto, *, Auto"
+                              ColumnSpacing="11"
+                              Padding="12,9"
+                              VerticalOptions="Center">
 
+                                        <!-- Left Status Badge with Clean Symbol/Icon -->
+                                        <Border Grid.Column="0"
+                                    WidthRequest="32"
+                                    HeightRequest="32"
+                                    StrokeThickness="1"
+                                    Stroke="{DynamicResource BorderSubtle}"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="{DynamicResource TileBackground}"
+                                    VerticalOptions="Center">
+                                            <Label Text="✓"
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       TextColor="{Binding BadgeTextColor}"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center" />
+                                        </Border>
+
+                                        <!-- Request Summary & DateTime -->
                                         <VerticalStackLayout Grid.Column="1"
-                                                 Spacing="2"
+                                                 Spacing="1.5"
                                                  VerticalOptions="Center">
                                             <Label Text="{Binding SummaryLine}"
                                        FontSize="12"
@@ -331,46 +462,61 @@
                                        TextColor="{DynamicResource TextPrimary}"
                                        LineBreakMode="TailTruncation" />
                                             <Label Text="{Binding FormattedDateTime}"
-                                       FontSize="10.5"
-                                       TextColor="{DynamicResource TextSecondary}" />
+                                       FontSize="10"
+                                       TextColor="{DynamicResource TextSecondary}"
+                                       LineBreakMode="TailTruncation" />
                                         </VerticalStackLayout>
 
-                                        <Label Grid.Column="2"
-                                   Text="{Binding ActionStatus}"
-                                   FontSize="11"
-                                   FontAttributes="Bold"
-                                   TextColor="{Binding BadgeTextColor}"
-                                   VerticalOptions="Center" />
+                                        <!-- Right Status Chip -->
+                                        <Border Grid.Column="2"
+                                    Padding="9,4"
+                                    StrokeThickness="1"
+                                    Stroke="{DynamicResource BorderSubtle}"
+                                    StrokeShape="RoundRectangle 9"
+                                    BackgroundColor="{DynamicResource TileBackground}"
+                                    VerticalOptions="Center">
+                                            <Label Text="{Binding ActionStatus}"
+                                       FontSize="10"
+                                       FontAttributes="Bold"
+                                       TextColor="{Binding BadgeTextColor}" />
+                                        </Border>
                                     </Grid>
-                                </Border>
+
+                                    <!-- Subtle Divider -->
+                                    <BoxView Grid.Row="1"
+                                 HeightRequest="1"
+                                 Color="{DynamicResource BorderSubtle}"
+                                 Opacity="0.6"
+                                 Margin="55,0,12,0" />
+                                </Grid>
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>
-
-                </Grid>
-            </Border>
+                </Border>
+            </Grid>
         </Grid>
 
-        <!-- THEME PICKER MODAL OVERLAY -->
+        <!-- ===================== THEME PICKER (bottom sheet) ===================== -->
         <Grid IsVisible="{Binding IsThemePickerOpen}"
-              BackgroundColor="#88000000"
-              Padding="20">
+              BackgroundColor="#80000000">
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer Command="{Binding CloseThemePickerCommand}" />
             </Grid.GestureRecognizers>
 
             <Border BackgroundColor="{DynamicResource CardBackground}"
-                    Stroke="{DynamicResource BorderSubtle}"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 22"
-                    Padding="18"
-                    VerticalOptions="Center"
-                    HorizontalOptions="Fill">
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 28,28,0,0"
+                    Padding="20,10,20,28"
+                    VerticalOptions="End">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer />
                 </Border.GestureRecognizers>
 
-                <VerticalStackLayout Spacing="14">
+                <VerticalStackLayout Spacing="16">
+                    <BoxView WidthRequest="40" HeightRequest="4" CornerRadius="2"
+                             Color="{DynamicResource BorderSubtle}"
+                             HorizontalOptions="Center" />
+
                     <Grid ColumnDefinitions="*, Auto">
                         <VerticalStackLayout Grid.Column="0" Spacing="2">
                             <Label Text="Select App Theme"
@@ -383,11 +529,9 @@
                         </VerticalStackLayout>
 
                         <Border Grid.Column="1"
-                                WidthRequest="32"
-                                HeightRequest="32"
+                                WidthRequest="32" HeightRequest="32"
                                 StrokeShape="RoundRectangle 16"
-                                Stroke="{DynamicResource BorderSubtle}"
-                                StrokeThickness="1"
+                                StrokeThickness="0"
                                 BackgroundColor="{DynamicResource TileBackground}"
                                 VerticalOptions="Center">
                             <Border.GestureRecognizers>
@@ -402,32 +546,27 @@
                         </Border>
                     </Grid>
 
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AvailableThemes}"
-                                         Spacing="10">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AvailableThemes}" Spacing="10">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="services:AppThemeOption">
                                 <Border Padding="14,12"
                                         BackgroundColor="{DynamicResource TileBackground}"
                                         Stroke="{DynamicResource BorderSubtle}"
-                                        StrokeThickness="1.2"
-                                        StrokeShape="RoundRectangle 14">
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 16">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, Path=SelectThemeCommand}"
                                                               CommandParameter="{Binding Key}" />
                                     </Border.GestureRecognizers>
 
                                     <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="12">
-                                        <HorizontalStackLayout Grid.Column="0" Spacing="-6" VerticalOptions="Center">
-                                            <Ellipse WidthRequest="22"
-                                                     HeightRequest="22"
+                                        <HorizontalStackLayout Grid.Column="0" Spacing="-8" VerticalOptions="Center">
+                                            <Ellipse WidthRequest="26" HeightRequest="26"
                                                      Fill="{Binding PreviewPrimary}"
-                                                     Stroke="#FFFFFF"
-                                                     StrokeThickness="1.5" />
-                                            <Ellipse WidthRequest="22"
-                                                     HeightRequest="22"
+                                                     Stroke="#FFFFFF" StrokeThickness="2" />
+                                            <Ellipse WidthRequest="26" HeightRequest="26"
                                                      Fill="{Binding PreviewSecondary}"
-                                                     Stroke="#FFFFFF"
-                                                     StrokeThickness="1.5" />
+                                                     Stroke="#FFFFFF" StrokeThickness="2" />
                                         </HorizontalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
@@ -440,12 +579,17 @@
                                                    TextColor="{DynamicResource TextSecondary}" />
                                         </VerticalStackLayout>
 
-                                        <Label Grid.Column="2"
-                                               Text="Apply"
-                                               FontSize="12"
-                                               FontAttributes="Bold"
-                                               TextColor="{DynamicResource Primary}"
-                                               VerticalOptions="Center" />
+                                        <Border Grid.Column="2"
+                                                Padding="14,6"
+                                                StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 14"
+                                                BackgroundColor="{DynamicResource Primary}"
+                                                VerticalOptions="Center">
+                                            <Label Text="Apply"
+                                                   FontSize="11.5"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{DynamicResource TextOnPrimary}" />
+                                        </Border>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -455,25 +599,30 @@
             </Border>
         </Grid>
 
-        <!-- Navigation Loader Overlay -->
+        <!-- ===================== NAVIGATION LOADER ===================== -->
         <Grid IsVisible="{Binding IsNavigating}"
               BackgroundColor="#66000000"
               InputTransparent="False">
-            <Border Padding="20,16"
+            <Border Padding="26,20"
                     BackgroundColor="{DynamicResource CardBackground}"
                     StrokeThickness="0"
-                    StrokeShape="RoundRectangle 16"
+                    StrokeShape="RoundRectangle 18"
                     HorizontalOptions="Center"
                     VerticalOptions="Center">
-                <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Opacity="0.2" Radius="24" Offset="0,8" />
+                </Border.Shadow>
+                <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
                     <ActivityIndicator IsRunning="True"
                                        Color="{DynamicResource Primary}"
                                        WidthRequest="34"
-                                       HeightRequest="34" />
+                                       HeightRequest="34"
+                                       HorizontalOptions="Center" />
                     <Label Text="Opening..."
-                           FontSize="12"
+                           FontSize="13"
                            FontAttributes="Bold"
-                           TextColor="{DynamicResource TextPrimary}" />
+                           TextColor="{DynamicResource TextPrimary}"
+                           HorizontalOptions="Center" />
                 </VerticalStackLayout>
             </Border>
         </Grid>

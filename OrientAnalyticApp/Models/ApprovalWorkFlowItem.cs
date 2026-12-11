@@ -94,11 +94,33 @@ public class ApprovalWorkFlowItem
     [JsonPropertyName("Sequence")]
     public int? Sequence { get; set; }
 
+    [JsonIgnore]
+    public bool IsTravelRequest
+    {
+        get
+        {
+            string dt = Doctype?.Trim().ToUpperInvariant() ?? string.Empty;
+            return dt is "TRAVEL" or "TRAVEL REQUEST" or "TRAVELREQUEST";
+        }
+    }
+
+    [JsonIgnore]
+    public string DisplayDocIdentifier
+    {
+        get
+        {
+            if (IsTravelRequest && RequestId.HasValue && RequestId.Value > 0)
+                return RequestId.Value.ToString();
+
+            return HasValue(DocNo) ? DocNo.Trim() : "N/A";
+        }
+    }
+
     private string? _searchIndex;
     [JsonIgnore]
     public string SearchIndex => _searchIndex ??=
-        $"{DocNo} {Doctype} {SubmitByName} {VendorName} {DeptName} {ProjName} {SubjectTxt} {Status}".ToLowerInvariant();
-    // <-- END ADD -->
+        $"{DocNo} {DisplayDocIdentifier} {Doctype} {SubmitByName} {VendorName} {DeptName} {ProjName} {SubjectTxt} {Status}".ToLowerInvariant();
+
     private static bool HasValue(string? val) =>
         !string.IsNullOrWhiteSpace(val) && !val.Equals("N/A", StringComparison.OrdinalIgnoreCase);
 

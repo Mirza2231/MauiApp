@@ -2,7 +2,6 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using System.Xml.Linq;
 using OrientAnalyticApp.Models;
 
 namespace OrientAnalyticApp.Services;
@@ -61,37 +60,127 @@ public sealed class RopReportService : IRopReportService
             string.Equals(r.SECTION?.Trim(), "ROPINFORMATION", StringComparison.OrdinalIgnoreCase))
             ?? ropRows.First();
 
+        var grnGroups = (payload?.GrnData ?? new List<List<GrnDataRow>>())
+            .Where(g => g is { Count: > 0 })
+            .ToList();
+
+        var poGroups = (payload?.PoData ?? new List<List<PoDataRow>>())
+            .Where(p => p is { Count: > 0 })
+            .ToList();
+
+        var prGroups = (payload?.PrData ?? new List<List<PrDataRow>>())
+            .Where(p => p is { Count: > 0 })
+            .ToList();
+
+        var allGrnRows = grnGroups.SelectMany(g => g).ToList();
+        var allPoRows = poGroups.SelectMany(p => p).ToList();
+        var allPrRows = prGroups.SelectMany(p => p).ToList();
+
         string purchId = FirstNonEmpty(
             info.PURCHID,
             ropRows.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.PURCHID))?.PURCHID,
-            payload?.GrnData?.FirstOrDefault(g => !string.IsNullOrWhiteSpace(g.PURCHID))?.PURCHID,
-            payload?.PoData?.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.PURCHID))?.PURCHID);
+            allGrnRows.FirstOrDefault(g => !string.IsNullOrWhiteSpace(g.PURCHID))?.PURCHID,
+            allPoRows.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.PURCHID))?.PURCHID);
 
         string purchReqId = FirstNonEmpty(
             info.PurchReqId,
             ropRows.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.PurchReqId))?.PurchReqId,
-            payload?.GrnData?.FirstOrDefault(g => !string.IsNullOrWhiteSpace(g.purchreqid))?.purchreqid,
-            payload?.PoData?.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.purchReqId))?.purchReqId,
-            payload?.PrData?.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.PURCHREQID))?.PURCHREQID);
+            allGrnRows.FirstOrDefault(g => !string.IsNullOrWhiteSpace(g.purchreqid))?.purchreqid,
+            allPoRows.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.purchReqId))?.purchReqId,
+            allPrRows.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.PURCHREQID))?.PURCHREQID);
 
-        // Page 1: ROP Report
-        string page1RopHtml = BuildRopPageHtml(ropRows, info, logoDataUri);
+        var sectionsHtml = new StringBuilder();
+        int pageCounter = 1;
 
-        // Page 2: GRN Report
-        string page2GrnHtml = BuildGrnPageHtml(payload?.GrnData, purchId, purchReqId, logoDataUri);
+        // 1. ROP Report Page
+        string ropHtml = BuildRopPageHtml(ropRows, info, logoDataUri);
+        sectionsHtml.AppendLine($"<section id='page-rop'>{ropHtml}</section>");
 
-        // Page 3: PO Report
-        string page3PoHtml = BuildPoPageHtml(purchId, payload?.PoData, logoDataUri);
+        // 2. GRN Report Pages (0, 1, 2, 3, or N reports)
+        for (int i = 0; i < grnGroups.Count; i++)
+        {
+            string grnPageHtml = BuildGrnPageHtml(grnGroups[i], purchId, purchReqId, logoDataUri);
+            sectionsHtml.AppendLine($"<section id='page-grn-{pageCounter++}' class='page-break'>{grnPageHtml}</section>");
+        }
 
-        // Page 4: PR Report
-        string page4PrHtml = BuildPrPageHtml(purchReqId, payload?.PrData, logoDataUri);
+        // Map PO number -> PR number from ROPData / GRNData as fallback
+        var poToPrMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in ropRows)
+        {
+            if (!string.IsNullOrWhiteSpace(r.PURCHID) && !string.IsNullOrWhiteSpace(r.PurchReqId))
+                poToPrMap.TryAdd(r.PURCHID.Trim(), r.PurchReqId.Trim());
+        }
+        foreach (var g in allGrnRows)
+        {
+            if (!string.IsNullOrWhiteSpace(g.PURCHID) && !string.IsNullOrWhiteSpace(g.purchreqid))
+                poToPrMap.TryAdd(g.PURCHID.Trim(), g.purchreqid.Trim());
+        }
 
-        string combinedHtml = WrapFourPagesHtml(
+        var usedPrIndices = new HashSet<int>();
+
+        // 3. Paired PO + PR Pages per item (Item 1: PO then PR, Item 2: PO then PR, ...)
+        for (int i = 0; i < poGroups.Count; i++)
+        {
+            var poGroup = poGroups[i];
+            var poHeader = poGroup.FirstOrDefault(x =>
+                string.Equals(x.SECTION?.Trim(), "PURCHORDER", StringComparison.OrdinalIgnoreCase))
+                ?? poGroup.First();
+
+            string groupPoNo = FirstNonEmpty(poHeader.PURCHID, purchId);
+            string groupPrNo = FirstNonEmpty(
+                poHeader.purchReqId,
+                poGroup.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.purchReqId))?.purchReqId,
+                !string.IsNullOrWhiteSpace(groupPoNo) && poToPrMap.TryGetValue(groupPoNo, out var mappedPr) ? mappedPr : string.Empty,
+                purchReqId);
+
+            string poPageHtml = BuildPoPageHtml(groupPoNo, poGroup, logoDataUri);
+            sectionsHtml.AppendLine($"<section id='page-po-{pageCounter++}' class='page-break'>{poPageHtml}</section>");
+
+            if (!string.IsNullOrWhiteSpace(groupPrNo))
+            {
+                for (int pIdx = 0; pIdx < prGroups.Count; pIdx++)
+                {
+                    if (usedPrIndices.Contains(pIdx))
+                        continue;
+
+                    var prGroup = prGroups[pIdx];
+                    var prHeader = prGroup.FirstOrDefault(x =>
+                        string.Equals(x.SECTION?.Trim(), "PURCHREQUISITION", StringComparison.OrdinalIgnoreCase))
+                        ?? prGroup.First();
+
+                    string candidatePrNo = FirstNonEmpty(
+                        prHeader.PURCHREQID,
+                        prGroup.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.PURCHREQID))?.PURCHREQID);
+
+                    if (string.Equals(candidatePrNo, groupPrNo, StringComparison.OrdinalIgnoreCase))
+                    {
+                        usedPrIndices.Add(pIdx);
+                        string prPageHtml = BuildPrPageHtml(groupPrNo, prGroup, logoDataUri);
+                        sectionsHtml.AppendLine($"<section id='page-pr-{pageCounter++}' class='page-break'>{prPageHtml}</section>");
+                    }
+                }
+            }
+        }
+
+        // 4. Any remaining unmatched PR groups
+        for (int pIdx = 0; pIdx < prGroups.Count; pIdx++)
+        {
+            if (usedPrIndices.Contains(pIdx))
+                continue;
+
+            var prGroup = prGroups[pIdx];
+            var prHeader = prGroup.FirstOrDefault(x =>
+                string.Equals(x.SECTION?.Trim(), "PURCHREQUISITION", StringComparison.OrdinalIgnoreCase))
+                ?? prGroup.First();
+
+            string fallbackPr = FirstNonEmpty(prHeader.PURCHREQID, purchReqId);
+            string prPageHtml = BuildPrPageHtml(fallbackPr, prGroup, logoDataUri);
+            sectionsHtml.AppendLine($"<section id='page-pr-{pageCounter++}' class='page-break'>{prPageHtml}</section>");
+        }
+
+        string combinedHtml = WrapReportHtml(
             title: $"ROP Consolidated Report - {FirstNonEmpty(info.ropdocno, cleanRop)}",
-            page1RopHtml,
-            page2GrnHtml,
-            page3PoHtml,
-            page4PrHtml);
+            bodyContentHtml: sectionsHtml.ToString());
 
         return new RopReportResult
         {
@@ -275,7 +364,7 @@ public sealed class RopReportService : IRopReportService
     }
 
     // =========================================================================
-    // PAGE 2: GRN REPORT
+    // GRN REPORT PAGE (PER GROUP IN GRNData)
     // =========================================================================
     private static string BuildGrnPageHtml(
         List<GrnDataRow>? grnRows,
@@ -426,7 +515,7 @@ public sealed class RopReportService : IRopReportService
     }
 
     // =========================================================================
-    // PAGE 3: PO REPORT
+    // PO REPORT PAGE (PER GROUP IN POData)
     // =========================================================================
     private static string BuildPoPageHtml(string purchId, List<PoDataRow>? poRows, string? logoDataUri)
     {
@@ -613,7 +702,7 @@ public sealed class RopReportService : IRopReportService
     }
 
     // =========================================================================
-    // PAGE 4: PR REPORT
+    // PR REPORT PAGE (PER GROUP IN PRData)
     // =========================================================================
     private static string BuildPrPageHtml(string purchReqId, List<PrDataRow>? prRows, string? logoDataUri)
     {
@@ -744,7 +833,7 @@ public sealed class RopReportService : IRopReportService
     }
 
     // =========================================================================
-    // SHARED HEADER, LOGO & 4-PAGE WRAPPER
+    // SHARED HEADER, LOGO & REPORT WRAPPER
     // =========================================================================
     private static string BuildHeaderHtml(string? logoDataUri, string? rightBadgeHtml)
     {
@@ -765,12 +854,7 @@ public sealed class RopReportService : IRopReportService
         """;
     }
 
-    private static string WrapFourPagesHtml(
-        string title,
-        string page1Rop,
-        string page2Grn,
-        string page3Po,
-        string page4Pr)
+    private static string WrapReportHtml(string title, string bodyContentHtml)
     {
         return $$"""
         <!DOCTYPE html>
@@ -789,13 +873,13 @@ public sealed class RopReportService : IRopReportService
               .rop-page, .grn-page, .po-page, .pr-page { margin: 0 !important; padding: 0 !important; width: auto !important; min-height: 0 !important; }
             }
 
-            .page-header { display: flex; align-items: center; justify-content: space-between; height: 0.54in;width: 7.39in; margin: 0 auto; }
+            .page-header { display: flex; align-items: center; justify-content: space-between; height: 0.54in; width: 7.39in; margin: 0 auto; }
             .brand { display: flex; align-items: center; }
             .logo-ph { width: 0.5in; height: 0.5in; border: 1px dashed #999; color: #999; font-size: 6pt; display: flex; align-items: center; justify-content: center; flex: none; }
             .company { font-family: Calibri, Arial, sans-serif; font-size: 16pt; font-weight: bold; margin-left: 4px; }
             .hidden { display: none; }
 
-            /* Page 1: ROP */
+            /* ROP */
             .rop-page { width: 8.27in; min-height: 11.69in; margin: 0.2in auto; background: #fff; padding: 0.25in 0.15in; }
             .rop-wrap { width: 7.39in; margin: 0 auto; }
             .rop-title-row { display: flex; gap: 0.08in; margin-top: 0.04in; }
@@ -824,7 +908,7 @@ public sealed class RopReportService : IRopReportService
             .rop-appr .ds { font-size: 7pt; }
             .rop-appr .dt { font-size: 6pt; text-decoration: underline; }
 
-            /* Page 2: GRN */
+            /* GRN */
             .grn-page { width: 8.27in; min-height: 11.69in; margin: 0.2in auto; background: #fff; padding: 0.25in; position: relative; }
             .grn-title-row { display: flex; gap: 0.04in; margin-top: 0.05in; }
             .grn-bar { background: maroon; color: #fff; font-weight: bold; text-align: center; height: 0.22in; line-height: 0.22in; }
@@ -855,7 +939,7 @@ public sealed class RopReportService : IRopReportService
             .grn-items thead { display: table-header-group; }
             .grn-items tr { page-break-inside: avoid; }
 
-            /* Page 3: PO */
+            /* PO */
             .po-page { width: 8.27in; min-height: 11.69in; margin: 0.2in auto; background: #fff; padding: 0.25in; }
             .po-wrap { width: 7.63in; margin: 0 auto; }
             .po-bar { background: maroon; color: #fff; font-weight: bold; text-align: center; padding: 2pt; }
@@ -891,7 +975,7 @@ public sealed class RopReportService : IRopReportService
             .po-appr .dt { font-size: 6pt; text-decoration: underline; }
             .po-appr .cm { font-size: 6pt; color: red; }
 
-            /* Page 4: PR */
+            /* PR */
             .pr-page { width: 8.27in; min-height: 11.69in; margin: 0.2in auto; background: #fff; padding: 0.25in; }
             .pr-local-import { font-size: 8pt; font-weight: bold; text-align: right; align-self: flex-end; padding: 2pt; }
             .pr-wrap { width: 7.63in; margin: 0 auto; }
@@ -924,29 +1008,26 @@ public sealed class RopReportService : IRopReportService
           </style>
         </head>
         <body>
-          <section id="page-rop">{{page1Rop}}</section>
-          <section id="page-grn" class="page-break">{{page2Grn}}</section>
-          <section id="page-po" class="page-break">{{page3Po}}</section>
-          <section id="page-pr" class="page-break">{{page4Pr}}</section>
+          {{bodyContentHtml}}
         </body>
         </html>
         """;
     }
 
     private static string BuildEmptyHtml(string message) =>
-        WrapFourPagesHtml("ROP Report", $"<div style='text-align:center;color:#777;padding:20px;'>{Enc(message)}</div>", "", "", "");
+        WrapReportHtml("ROP Report", $"<div class='rop-page'><div style='text-align:center;color:#777;padding:20px;'>{Enc(message)}</div></div>");
 
     private static async Task<string?> TryLoadLogoDataUriAsync(CancellationToken ct)
     {
         string[] imageFileNames =
         {
-        "oes_logo.png",
-        "oes_logo.jpg",
-        "oes_logo.jpeg",
-        "logo.png",
-        "logo.jpg",
-        "logo.jpeg"
-    };
+            "oes_logo.png",
+            "oes_logo.jpg",
+            "oes_logo.jpeg",
+            "logo.png",
+            "logo.jpg",
+            "logo.jpeg"
+        };
 
         foreach (string fileName in imageFileNames)
         {
@@ -970,10 +1051,10 @@ public sealed class RopReportService : IRopReportService
         {
             string[] assetPaths =
             {
-            $"Images/{fileName}",
-            $"Resources/Images/{fileName}",
-            fileName
-        };
+                $"Images/{fileName}",
+                $"Resources/Images/{fileName}",
+                fileName
+            };
 
             foreach (string assetPath in assetPaths)
             {
@@ -997,44 +1078,44 @@ public sealed class RopReportService : IRopReportService
         }
 
 #if ANDROID
-    foreach (string fileName in imageFileNames)
-    {
-        string resourceName = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(resourceName))
-            continue;
-
-        try
+        foreach (string fileName in imageFileNames)
         {
-            var context = Platform.CurrentActivity ?? Android.App.Application.Context;
-            int resId = context.Resources?.GetIdentifier(resourceName, "drawable", context.PackageName) ?? 0;
-            if (resId == 0)
+            string resourceName = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(resourceName))
                 continue;
 
-            using var drawable = AndroidX.Core.Content.ContextCompat.GetDrawable(context, resId);
-            if (drawable is null)
-                continue;
-
-            int width = drawable.IntrinsicWidth > 0 ? drawable.IntrinsicWidth : 120;
-            int height = drawable.IntrinsicHeight > 0 ? drawable.IntrinsicHeight : 120;
-
-            using var bitmap = Android.Graphics.Bitmap.CreateBitmap(width, height, Android.Graphics.Bitmap.Config.Argb8888!);
-            using var canvas = new Android.Graphics.Canvas(bitmap);
-            drawable.SetBounds(0, 0, canvas.Width, canvas.Height);
-            drawable.Draw(canvas);
-
-            using var ms = new MemoryStream();
-            await bitmap.CompressAsync(Android.Graphics.Bitmap.CompressFormat.Png!, 90, ms);
-            byte[] bytes = ms.ToArray();
-            if (bytes.Length > 0)
+            try
             {
-                return $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+                var context = Platform.CurrentActivity ?? Android.App.Application.Context;
+                int resId = context.Resources?.GetIdentifier(resourceName, "drawable", context.PackageName) ?? 0;
+                if (resId == 0)
+                    continue;
+
+                using var drawable = AndroidX.Core.Content.ContextCompat.GetDrawable(context, resId);
+                if (drawable is null)
+                    continue;
+
+                int width = drawable.IntrinsicWidth > 0 ? drawable.IntrinsicWidth : 120;
+                int height = drawable.IntrinsicHeight > 0 ? drawable.IntrinsicHeight : 120;
+
+                using var bitmap = Android.Graphics.Bitmap.CreateBitmap(width, height, Android.Graphics.Bitmap.Config.Argb8888!);
+                using var canvas = new Android.Graphics.Canvas(bitmap);
+                drawable.SetBounds(0, 0, canvas.Width, canvas.Height);
+                drawable.Draw(canvas);
+
+                using var ms = new MemoryStream();
+                await bitmap.CompressAsync(Android.Graphics.Bitmap.CompressFormat.Png!, 90, ms);
+                byte[] bytes = ms.ToArray();
+                if (bytes.Length > 0)
+                {
+                    return $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+                }
+            }
+            catch
+            {
+                // Try next drawable name
             }
         }
-        catch
-        {
-            // Try next drawable name
-        }
-    }
 #endif
 
         return null;

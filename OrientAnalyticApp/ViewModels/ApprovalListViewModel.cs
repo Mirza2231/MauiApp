@@ -17,9 +17,12 @@ public partial class ApprovalListViewModel : ObservableObject
     private List<ApprovalWorkFlowItem> _allDoctypeItems = new();
     private List<ApprovalWorkFlowItem> _currentMatchedItems = new();
     private CancellationTokenSource? _searchCts;
+    private CancellationTokenSource? _loadCts;
+    private int _loadGeneration;
     private bool _isLoadingMore;
     private bool _isFetchInProgress;
     private string? _pendingTargetDocNo;
+    public static bool NeedsApprovalTabsRefresh { get; set; }
 
     [ObservableProperty]
     private string _doctype = string.Empty;
@@ -44,6 +47,45 @@ public partial class ApprovalListViewModel : ObservableObject
 
     [ObservableProperty]
     private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    private string _actionRemarks = string.Empty;
+
+    [ObservableProperty]
+    private bool _isActionSubmitting;
+
+
+    private bool _isNonPendingTab;
+    public bool IsNonPendingTab
+    {
+        get => _isNonPendingTab;
+        set
+        {
+            if (SetProperty(ref _isNonPendingTab, value))
+            {
+                OnPropertyChanged(nameof(IsPendingTab));
+            }
+        }
+    }
+
+    public bool IsPendingTab => !IsNonPendingTab;
+
+    private string _selectedStatusFilter = "All";
+    public string SelectedStatusFilter
+    {
+        get => _selectedStatusFilter;
+        set
+        {
+            if (SetProperty(ref _selectedStatusFilter, value))
+            {
+                OnPropertyChanged(nameof(IsFilterApproved));
+                OnPropertyChanged(nameof(IsFilterRejected));
+            }
+        }
+    }
+
+    public bool IsFilterApproved => string.Equals(SelectedStatusFilter, "Approved", StringComparison.OrdinalIgnoreCase);
+    public bool IsFilterRejected => string.Equals(SelectedStatusFilter, "Rejected", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty]
     private bool _isLoading;
@@ -113,13 +155,67 @@ public partial class ApprovalListViewModel : ObservableObject
             _ => string.IsNullOrWhiteSpace(value) ? "Approvals" : $"{value} Approvals"
         };
 
-        QueueSubtitle = $"{(string.IsNullOrWhiteSpace(value) ? "Approval" : value)} Approval Queue";
-        ListHeaderLabel = $"{(string.IsNullOrWhiteSpace(value) ? "APPROVAL" : value.ToUpperInvariant())} LIST";
-        DocumentHeaderTitle = $"{(string.IsNullOrWhiteSpace(value) ? "APPROVAL" : value.ToUpperInvariant())} DOCUMENT";
+        IsNonPendingTab = false;
+        SelectedStatusFilter = "All";
+        UpdateLabelsForTab();
         EmptyMessage = "No data found";
 
         bool hasTargetDoc = !string.IsNullOrWhiteSpace(_pendingTargetDocNo);
         _ = LoadDataAndOpenTargetAsync(forceRefresh: hasTargetDoc);
+    }
+
+    private void UpdateLabelsForTab()
+    {
+        string docLabel = string.IsNullOrWhiteSpace(Doctype) ? "Approval" : Doctype;
+        string upperDoc = string.IsNullOrWhiteSpace(Doctype) ? "APPROVAL" : Doctype.ToUpperInvariant();
+
+        if (IsNonPendingTab)
+        {
+            QueueSubtitle = $"{docLabel} Non-Pending History";
+            ListHeaderLabel = $"{upperDoc} NON-PENDING LIST";
+        }
+        else
+        {
+            QueueSubtitle = $"{docLabel} Approval Queue";
+            ListHeaderLabel = $"{upperDoc} PENDING LIST";
+        }
+
+        DocumentHeaderTitle = $"{upperDoc} DOCUMENT";
+    }
+
+    private void CancelActiveLoad()
+    {
+        _loadGeneration++;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts = null;
+        IsRefreshing = false;
+    }
+
+    [RelayCommand]
+    private async Task SelectPendingTabAsync()
+    {
+        if (!IsNonPendingTab && !_isFetchInProgress && _allDoctypeItems.Count > 0)
+            return;
+
+        CancelActiveLoad();
+        IsNonPendingTab = false;
+        SelectedStatusFilter = "All";
+        UpdateLabelsForTab();
+        await LoadDataAsync(forceRefresh: false);
+    }
+
+    [RelayCommand]
+    private async Task SelectNonPendingTabAsync()
+    {
+        if (IsNonPendingTab && !_isFetchInProgress && _allDoctypeItems.Count > 0)
+            return;
+
+        CancelActiveLoad();
+        IsNonPendingTab = true;
+        SelectedStatusFilter = "All";
+        UpdateLabelsForTab();
+        await LoadDataAsync(forceRefresh: false);
     }
 
     private async Task LoadDataAndOpenTargetAsync(bool forceRefresh)
@@ -197,6 +293,7 @@ public partial class ApprovalListViewModel : ObservableObject
             await Task.Yield();
 
             SelectedItem = item;
+            ActionRemarks = string.Empty;
             IsDocumentPreviewVisible = false;
             IsDetailsModalVisible = true;
 
@@ -212,6 +309,7 @@ public partial class ApprovalListViewModel : ObservableObject
     private void CloseModal()
     {
         IsDetailsModalVisible = false;
+        ActionRemarks = string.Empty;
     }
 
     [RelayCommand]
@@ -232,45 +330,181 @@ public partial class ApprovalListViewModel : ObservableObject
     [RelayCommand]
     private async Task ApproveAsync()
     {
-        if (SelectedItem == null) return;
-        IsDetailsModalVisible = false;
-        await Shell.Current.DisplayAlert("Approved", $"{SelectedItem.DocNo} marked for approval.", "OK");
+        await SubmitApprovalDecisionAsync("Approve");
     }
 
     [RelayCommand]
     private async Task RejectAsync()
     {
-        if (SelectedItem == null) return;
-        IsDetailsModalVisible = false;
-        await Shell.Current.DisplayAlert("Rejected", $"{SelectedItem.DocNo} marked as rejected.", "OK");
+        await SubmitApprovalDecisionAsync("Reject");
+    }
+
+    private async Task SubmitApprovalDecisionAsync(string command)
+    {
+        if (SelectedItem is null || IsActionSubmitting)
+            return;
+
+        string normalizedCommand = command?.Trim().ToUpperInvariant() switch
+        {
+            "REJECT" => "Reject",
+            "RETURN" => "Return",
+            _ => "Approve"
+        };
+
+        string remarks = ActionRemarks?.Trim() ?? string.Empty;
+        if (normalizedCommand is "Reject" or "Return" && string.IsNullOrWhiteSpace(remarks))
+        {
+            await Shell.Current.DisplayAlert(
+                "Remarks Required",
+                $"Please enter remarks before {normalizedCommand.ToLowerInvariant()}ing a request.",
+                "OK");
+            return;
+        }
+
+        string token = string.IsNullOrWhiteSpace(SelectedItem.Token) ||
+                       string.Equals(SelectedItem.Token.Trim(), "N/A", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : SelectedItem.Token.Trim();
+
+        string employeeId = _sessionService.UserId?.Trim() ?? string.Empty;
+
+        string timeValue = string.IsNullOrWhiteSpace(SelectedItem.Duration) ||
+                           string.Equals(SelectedItem.Duration.Trim(), "N/A", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : SelectedItem.Duration.Trim();
+
+        try
+        {
+            IsActionSubmitting = true;
+
+            var result = await _apiServices.ApprovalUpdateAsync(
+                token: token,
+                remarks: remarks,
+                command: normalizedCommand,
+                employeeId: employeeId,
+                timeValue: timeValue);
+
+            if (result.Warning)
+            {
+                await Shell.Current.DisplayAlert(
+                    "Not Authorized",
+                    string.IsNullOrWhiteSpace(result.Message)
+                        ? "You are not authorized to perform this action."
+                        : result.Message,
+                    "OK");
+                return;
+            }
+
+            if (!result.Success)
+            {
+                await Shell.Current.DisplayAlert(
+                    "Action Failed",
+                    string.IsNullOrWhiteSpace(result.Message)
+                        ? "Unable to update approval status."
+                        : result.Message,
+                    "OK");
+                return;
+            }
+
+            string successTitle = normalizedCommand switch
+            {
+                "Reject" => "Rejected",
+                "Return" => "Returned",
+                _ => "Approved"
+            };
+
+            string defaultMsg = normalizedCommand switch
+            {
+                "Reject" => "Request Rejected Successfully.",
+                "Return" => "Request Returned Successfully.",
+                _ => "Request Approved Successfully!"
+            };
+
+            NeedsApprovalTabsRefresh = true;
+            ActionRemarks = string.Empty;
+            IsDocumentPreviewVisible = false;
+            IsDetailsModalVisible = false;
+            SelectedItem = null;
+
+            await Shell.Current.DisplayAlert(
+                successTitle,
+                string.IsNullOrWhiteSpace(result.Message) ? defaultMsg : result.Message,
+                "OK");
+
+            await Task.Delay(500);
+            await LoadDataAsync(forceRefresh: true);
+        }
+        catch (Exception ex)
+        {
+            string rootReason = ex.InnerException?.Message ?? ex.Message;
+            System.Diagnostics.Debug.WriteLine($"[ApprovalListViewModel.SubmitApprovalDecisionAsync] {ex}");
+            Console.WriteLine($"[ApprovalListViewModel.SubmitApprovalDecisionAsync] {ex}");
+
+            await Shell.Current.DisplayAlert(
+                "Update Error",
+                rootReason,
+                "OK");
+        }
+        finally
+        {
+            IsActionSubmitting = false;
+        }
+    }
+
+    private bool IsRequestCurrent(int generation, CancellationToken ct, bool requestNonPending, string requestDoctype)
+    {
+        if (ct.IsCancellationRequested || generation != _loadGeneration)
+            return false;
+
+        if (requestNonPending != IsNonPendingTab)
+            return false;
+
+        string currentDoctype = Doctype?.Trim() ?? string.Empty;
+        return string.Equals(requestDoctype, currentDoctype, StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task LoadDataAsync(bool forceRefresh = false)
     {
-        if (_isFetchInProgress)
-            return;
-
         _searchCts?.Cancel();
+
+        int generation = ++_loadGeneration;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+        var ct = cts.Token;
+
         _isFetchInProgress = true;
+        bool shouldForce = forceRefresh;
+        bool fetchNonPending = IsNonPendingTab;
+        string targetDoctype = Doctype?.Trim() ?? string.Empty;
 
         try
         {
-            bool shouldForce = forceRefresh;
-
             while (true)
             {
+                if (!IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
+                    return;
+
                 try
                 {
                     IsLoading = true;
                     IsEmpty = false;
 
                     string empId = _sessionService.UserId?.Trim() ?? string.Empty;
-                    string targetDoctype = Doctype?.Trim() ?? string.Empty;
 
-                    var records = await _apiServices.GetApprovalWorkFlowDataAsync(
-                        empId,
-                        doctype: targetDoctype,
-                        forceRefresh: shouldForce);
+                    var records = fetchNonPending
+                        ? await _apiServices.GetNonPendingApprovalWorkFlowDataAsync(
+                            empId,
+                            doctype: targetDoctype,
+                            forceRefresh: shouldForce)
+                        : await _apiServices.GetApprovalWorkFlowDataAsync(
+                            empId,
+                            doctype: targetDoctype,
+                            forceRefresh: shouldForce);
+
+                    if (!IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
+                        return;
 
                     _allDoctypeItems = string.IsNullOrWhiteSpace(targetDoctype)
                         ? records
@@ -279,11 +513,22 @@ public partial class ApprovalListViewModel : ObservableObject
                                         x.Doctype.Trim().Equals(targetDoctype, StringComparison.OrdinalIgnoreCase))
                             .ToList();
 
-                    await ApplySearchFilterAsync(SearchText, CancellationToken.None);
+                    await ApplySearchFilterAsync(SearchText, ct);
+
+                    if (!IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
+                        return;
+
                     break;
+                }
+                catch (OperationCanceledException) when (!IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
+                {
+                    return;
                 }
                 catch (Exception ex)
                 {
+                    if (!IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
+                        return;
+
                     System.Diagnostics.Debug.WriteLine($"[ApprovalListViewModel.LoadDataAsync] {ex}");
 
                     _allDoctypeItems.Clear();
@@ -297,7 +542,7 @@ public partial class ApprovalListViewModel : ObservableObject
                     IsRefreshing = false;
 
                     bool reload = false;
-                    if (Shell.Current is not null)
+                    if (Shell.Current is not null && IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
                     {
                         reload = await Shell.Current.DisplayAlert(
                             "Unable to Load",
@@ -306,7 +551,7 @@ public partial class ApprovalListViewModel : ObservableObject
                             "Close");
                     }
 
-                    if (!reload)
+                    if (!reload || !IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
                         break;
 
                     shouldForce = true;
@@ -315,24 +560,69 @@ public partial class ApprovalListViewModel : ObservableObject
         }
         finally
         {
-            _isFetchInProgress = false;
-            IsLoading = false;
-            IsRefreshing = false;
+            if (ReferenceEquals(_loadCts, cts))
+            {
+                _loadCts = null;
+                _isFetchInProgress = false;
+                IsLoading = false;
+                IsRefreshing = false;
+            }
+            cts.Dispose();
         }
+    }
+
+    [RelayCommand]
+    private async Task SelectStatusFilterAsync(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+            return;
+
+        string targetFilter = status.Trim();
+
+        SelectedStatusFilter = string.Equals(SelectedStatusFilter, targetFilter, StringComparison.OrdinalIgnoreCase)
+            ? "All"
+            : targetFilter;
+
+        await ApplySearchFilterAsync(SearchText, CancellationToken.None);
+    }
+
+    private static bool MatchesStatusFilter(ApprovalWorkFlowItem item, string statusFilter)
+    {
+        if (string.IsNullOrWhiteSpace(statusFilter) ||
+            string.Equals(statusFilter, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string status = item.Status?.Trim() ?? string.Empty;
+
+        if (string.Equals(statusFilter, "Approved", StringComparison.OrdinalIgnoreCase))
+        {
+            return status.Equals("APPROVE", StringComparison.OrdinalIgnoreCase) ||
+                   status.Equals("APPROVED", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (string.Equals(statusFilter, "Rejected", StringComparison.OrdinalIgnoreCase))
+        {
+            return status.Equals("REJECT", StringComparison.OrdinalIgnoreCase) ||
+                   status.Equals("REJECTED", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return true;
     }
 
     private async Task ApplySearchFilterAsync(string? rawSearch, CancellationToken token)
     {
         var sourceList = _allDoctypeItems;
         string term = rawSearch?.Trim().ToLowerInvariant() ?? string.Empty;
+        string activeStatusFilter = IsNonPendingTab ? SelectedStatusFilter : "All";
 
         List<ApprovalWorkFlowItem> matched = await Task.Run(() =>
         {
-            if (string.IsNullOrEmpty(term))
-                return sourceList;
-
             return sourceList
-                .Where(x => x.SearchIndex.Contains(term, StringComparison.Ordinal))
+                .Where(x =>
+                    MatchesStatusFilter(x, activeStatusFilter) &&
+                    (string.IsNullOrEmpty(term) || x.SearchIndex.Contains(term, StringComparison.Ordinal)))
                 .ToList();
         }, token);
 
@@ -385,12 +675,6 @@ public partial class ApprovalListViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        if (_isFetchInProgress)
-        {
-            IsRefreshing = false;
-            return;
-        }
-
         IsRefreshing = true;
         try
         {

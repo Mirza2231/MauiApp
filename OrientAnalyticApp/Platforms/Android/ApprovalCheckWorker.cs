@@ -17,7 +17,7 @@ public class ApprovalCheckWorker : Worker
 
     private static readonly string[] ActiveDoctypes =
     {
-        "PR", "PO", "ROP", "Travel", "Gate Pass", "Leave Request", "Payment"
+        "PR", "PO", "ROP", "TRAVEL", "GATEPASS", "LEAVEREQUEST", "PAYMENT"
     };
 
     public ApprovalCheckWorker(Context context, WorkerParameters workerParams)
@@ -30,7 +30,7 @@ public class ApprovalCheckWorker : Worker
         try
         {
             bool isLoggedIn = Preferences.Default.Get("IsLoggedIn", false);
-            string userId = Preferences.Default.Get("UserId", string.Empty);
+            string userId = Preferences.Default.Get("UserId", string.Empty)?.Trim() ?? string.Empty;
 
             if (!isLoggedIn || string.IsNullOrWhiteSpace(userId))
                 return Result.InvokeSuccess();
@@ -38,34 +38,63 @@ public class ApprovalCheckWorker : Worker
             var apiService = IPlatformApplication.Current?.Services.GetService<ApiServices>()
                   ?? new ApiServices(new HttpClient());
 
-            var tasks = ActiveDoctypes.Select(dt =>
-                apiService.GetApprovalWorkFlowDataAsync(userId, dt, forceRefresh: true));
+            var latestItems = new List<ApprovalWorkFlowItem>();
 
-            var results = Task.WhenAll(tasks).GetAwaiter().GetResult();
+            foreach (var dt in ActiveDoctypes)
+            {
+                try
+                {
+                    var items = apiService
+                        .GetApprovalWorkFlowDataAsync(userId, dt, forceRefresh: true)
+                        .GetAwaiter()
+                        .GetResult();
 
-            var latestItems = results
-                .Where(list => list is not null)
-                .SelectMany(list => list)
-                .ToList();
+                    if (items is { Count: > 0 })
+                    {
+                        foreach (var item in items)
+                        {
+                            if (string.IsNullOrWhiteSpace(item.Doctype) ||
+                                item.Doctype.Equals("N/A", StringComparison.OrdinalIgnoreCase))
+                            {
+                                item.Doctype = dt;
+                            }
+                        }
 
-            if (latestItems is null || latestItems.Count == 0)
+                        latestItems.AddRange(items);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    global::Android.Util.Log.Error("ApprovalWorker", $"User={userId}, Doctype={dt} failed: {ex.Message}");
+                }
+            }
+
+            if (latestItems.Count == 0)
                 return Result.InvokeSuccess();
 
-            var knownDocNos = ApprovalNotificationState.GetKnownDocNos();
+            var knownKeys = ApprovalNotificationState.GetKnownDocNos(userId);
 
-            if (knownDocNos.Count == 0)
+            // Is User ID ka pehla sync: baseline save karein, notification na bhejein
+            if (knownKeys.Count == 0)
             {
-                ApprovalNotificationState.SaveKnownDocNos(latestItems);
+                ApprovalNotificationState.SaveKnownDocNos(userId, latestItems);
                 return Result.InvokeSuccess();
             }
 
             var newItems = latestItems
-                .Where(x => !string.IsNullOrWhiteSpace(x.DocNo) && !knownDocNos.Contains(x.DocNo.Trim()))
+                .Where(x =>
+                {
+                    if (string.IsNullOrWhiteSpace(x.DocNo))
+                        return false;
+
+                    string key = $"{(x.Doctype ?? "DOC").Trim().ToUpperInvariant()}:{x.DocNo.Trim()}";
+                    return !knownKeys.Contains(key);
+                })
                 .ToList();
 
             if (newItems.Count > 0)
             {
-                ApprovalNotificationState.SaveKnownDocNos(latestItems);
+                ApprovalNotificationState.SaveKnownDocNos(userId, latestItems);
 
                 foreach (var item in newItems)
                 {
@@ -73,8 +102,9 @@ public class ApprovalCheckWorker : Worker
                     string category = string.IsNullOrWhiteSpace(item.Doctype) ? "Approval" : item.Doctype.Trim();
                     string title = $"New {category} Request";
                     string body = $"New request came in {category} ({docNo} - {item.SubmitByName})";
+                    int notifId = HashCode.Combine(userId, category, docNo);
 
-                    ShowNotification(ApplicationContext, title, body, category, docNo, docNo.GetHashCode());
+                    ShowNotification(ApplicationContext, title, body, category, docNo, notifId);
                 }
             }
 
@@ -154,6 +184,5 @@ public class AndroidApprovalNotificationService : IApprovalNotificationService
     {
         var context = global::Android.App.Application.Context;
         WorkManager.GetInstance(context).CancelUniqueWork(UniqueWorkName);
-        ApprovalNotificationState.ClearKnownDocNos();
     }
 }

@@ -11,11 +11,20 @@ public interface IApprovalNotificationService
 
 public static class ApprovalNotificationState
 {
-    private const string KnownDocsKey = "KnownApprovalDocNos";
+    private const string KnownDocsKeyPrefix = "KnownApprovalDocNos_";
 
-    public static HashSet<string> GetKnownDocNos()
+    private static string GetKeyForUser(string userId)
     {
-        string json = Preferences.Default.Get(KnownDocsKey, string.Empty);
+        string cleanId = string.Concat((userId ?? string.Empty).Where(char.IsLetterOrDigit));
+        return $"{KnownDocsKeyPrefix}{cleanId}";
+    }
+
+    public static HashSet<string> GetKnownDocNos(string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string json = Preferences.Default.Get(GetKeyForUser(userId), string.Empty);
         if (string.IsNullOrWhiteSpace(json))
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -32,20 +41,26 @@ public static class ApprovalNotificationState
         }
     }
 
-    public static void SaveKnownDocNos(IEnumerable<ApprovalWorkFlowItem> items)
+    public static void SaveKnownDocNos(string userId, IEnumerable<ApprovalWorkFlowItem> items)
     {
+        if (string.IsNullOrWhiteSpace(userId))
+            return;
+
         var docNos = items
             .Where(x => !string.IsNullOrWhiteSpace(x.DocNo))
-            .Select(x => x.DocNo.Trim())
+            .Select(x => $"{(x.Doctype ?? "DOC").Trim().ToUpperInvariant()}:{x.DocNo.Trim()}")
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        Preferences.Default.Set(KnownDocsKey, JsonSerializer.Serialize(docNos));
+        Preferences.Default.Set(GetKeyForUser(userId), JsonSerializer.Serialize(docNos));
     }
 
-    public static void ClearKnownDocNos()
+    public static void ClearKnownDocNos(string? userId = null)
     {
-        Preferences.Default.Remove(KnownDocsKey);
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            Preferences.Default.Remove(GetKeyForUser(userId));
+        }
     }
 
     public static string? PendingNavigationDoctype { get; set; }

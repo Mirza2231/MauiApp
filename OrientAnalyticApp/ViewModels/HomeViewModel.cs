@@ -1,18 +1,24 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OrientAnalyticApp.Models;
 using OrientAnalyticApp.Services;
 using OrientAnalyticApp.Views;
-using System.Collections.ObjectModel;
 
 namespace OrientAnalyticApp.ViewModels;
 
 public partial class HomeViewModel : ObservableObject
 {
     private readonly ISessionService _sessionService;
+    private readonly ApiServices _apiServices;
     private IDispatcherTimer? _clockTimer;
     private readonly IApprovalNotificationService? _notificationService;
     private readonly IThemeService _themeService;
+
+    private readonly Dictionary<string, ApprovalCountItem> _liveModuleCounts =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private CancellationTokenSource? _countsCts;
 
     [ObservableProperty]
     private bool _isThemePickerOpen;
@@ -21,6 +27,12 @@ public partial class HomeViewModel : ObservableObject
     private string _selectedThemeKey = ThemeService.CrimsonKey;
 
     public IReadOnlyList<AppThemeOption> AvailableThemes => _themeService.AvailableThemes;
+
+    public IReadOnlyList<string> ChartFilterOptions { get; } =
+        ["PR", "PO", "ROP", "Travel", "Leave", "Payment"];
+
+    [ObservableProperty]
+    private string _selectedChartModule = "PR";
 
     [ObservableProperty]
     private string _userName = string.Empty;
@@ -52,28 +64,181 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private bool _isNavigating;
 
+    [ObservableProperty]
+    private bool _isLoadingCounts;
+
+    [ObservableProperty]
+    private int _pendingCount;
+
+    [ObservableProperty]
+    private int _approvedCount;
+
+    [ObservableProperty]
+    private int _rejectedCount;
+
+    public int TotalActionsCount =>
+        Math.Max(0, PendingCount) + Math.Max(0, ApprovedCount) + Math.Max(0, RejectedCount);
+
+    public string ApprovedPercentText => TotalActionsCount == 0
+        ? "0%"
+        : $"{Math.Round((ApprovedCount / (double)TotalActionsCount) * 100)}%";
+
+    public string PendingPercentText => TotalActionsCount == 0
+        ? "0%"
+        : $"{Math.Round((PendingCount / (double)TotalActionsCount) * 100)}%";
+
+    public string RejectedPercentText => TotalActionsCount == 0
+        ? "0%"
+        : $"{Math.Round((RejectedCount / (double)TotalActionsCount) * 100)}%";
+
     public ObservableCollection<DashboardTile> Tiles { get; } = new();
     public ObservableCollection<RecentActivityItem> RecentActivities { get; } = new();
 
     public HomeViewModel(
         ISessionService sessionService,
+        ApiServices apiServices,
         IThemeService themeService,
         IApprovalNotificationService? notificationService = null)
     {
         _sessionService = sessionService;
+        _apiServices = apiServices;
         _themeService = themeService;
         _notificationService = notificationService;
+
         SelectedThemeKey = _themeService.CurrentThemeKey;
         LoadUserProfile();
 
         UpdateDateTime();
         StartClock();
         LoadDashboardTiles();
-        LoadDummyRecentActivities();
+        ApplyChartModule(SelectedChartModule);
 
         if (_sessionService.IsLoggedIn)
         {
             _notificationService?.StartBackgroundSync();
+            _ = RefreshCountsAsync();
+        }
+    }
+
+    partial void OnPendingCountChanged(int value) => NotifyAnalyticsComputed();
+    partial void OnApprovedCountChanged(int value) => NotifyAnalyticsComputed();
+    partial void OnRejectedCountChanged(int value) => NotifyAnalyticsComputed();
+
+    private void NotifyAnalyticsComputed()
+    {
+        OnPropertyChanged(nameof(TotalActionsCount));
+        OnPropertyChanged(nameof(ApprovedPercentText));
+        OnPropertyChanged(nameof(PendingPercentText));
+        OnPropertyChanged(nameof(RejectedPercentText));
+    }
+
+    [RelayCommand]
+    private void SelectChartModule(string? moduleKey)
+    {
+        if (string.IsNullOrWhiteSpace(moduleKey))
+            return;
+
+        ApplyChartModule(moduleKey.Trim());
+    }
+
+    public void ApplyChartModule(string? moduleKey)
+    {
+        string key = string.IsNullOrWhiteSpace(moduleKey) ? "PR" : moduleKey.Trim();
+        if (string.Equals(key, "All", StringComparison.OrdinalIgnoreCase))
+            key = "PR";
+
+        SelectedChartModule = key;
+
+        if (_liveModuleCounts.TryGetValue(key, out var stats))
+        {
+            PendingCount = stats.Pending;
+            ApprovedCount = stats.Approved;
+            RejectedCount = stats.Reject;
+        }
+        else
+        {
+            PendingCount = 0;
+            ApprovedCount = 0;
+            RejectedCount = 0;
+        }
+    }
+    [RelayCommand]
+    public async Task RefreshCountsAsync()
+    {
+        _countsCts?.Cancel();
+        _countsCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _countsCts = cts;
+
+        try
+        {
+            IsLoadingCounts = true;
+
+            LoadUserProfile();
+
+            string empId = !string.IsNullOrWhiteSpace(_sessionService.UserId)
+                ? _sessionService.UserId.Trim()
+                : UserId?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(empId))
+                return;
+
+            List<ApprovalCountItem> items = await _apiServices.GetEmployeeApprovalCountAsync(empId, cts.Token);
+            if (cts.Token.IsCancellationRequested)
+                return;
+
+            _liveModuleCounts.Clear();
+
+            var groupedCounts = items
+                .Where(x => !string.IsNullOrWhiteSpace(x.DocType))
+                .GroupBy(x => x.DocType.Trim(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var group in groupedCounts)
+            {
+                string docTypeKey = group.Key.ToUpperInvariant() switch
+                {
+                    "PR" => "PR",
+                    "PO" => "PO",
+                    "ROP" => "ROP",
+                    "TRAVEL" => "Travel",
+                    "LEAVE" or "LEAVEREQUEST" => "Leave",
+                    "PAYMENT" => "Payment",
+                    _ => group.Key
+                };
+
+                int totalPending = group.Sum(x => Math.Max(0, x.Pending));
+                int totalApproved = group.Sum(x => Math.Max(0, x.Approved));
+                int totalReject = group.Sum(x => Math.Max(0, x.Reject));
+
+                var firstItem = group.First();
+                _liveModuleCounts[docTypeKey] = new ApprovalCountItem
+                {
+                    EmpId = firstItem.EmpId,
+                    DocType = docTypeKey,
+                    Pending = totalPending,
+                    Approved = totalApproved,
+                    Reject = totalReject
+                };
+            }
+
+            ApplyChartModule(SelectedChartModule);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer refresh
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HomeViewModel.RefreshCountsAsync] {ex}");
+        }
+        finally
+        {
+            if (ReferenceEquals(_countsCts, cts))
+            {
+                _countsCts = null;
+                IsLoadingCounts = false;
+            }
+            cts.Dispose();
         }
     }
 
@@ -134,68 +299,6 @@ public partial class HomeViewModel : ObservableObject
         Tiles.Add(new DashboardTile { Title = "Travel", Subtitle = "Travel Req.", IconImage = "ic_travel.png", RouteKey = "Travel", IsEnabled = true });
         Tiles.Add(new DashboardTile { Title = "Leave Request", Subtitle = "HR Leave", IconImage = "ic_leave.png", RouteKey = "LeaveRequest", IsEnabled = true });
         Tiles.Add(new DashboardTile { Title = "Payment", Subtitle = "Vouchers", IconImage = "ic_payment.png", RouteKey = "Payment", IsEnabled = true });
-    }
-
-    /// <summary>
-    /// Dummy data for last 4 days (Approved & Rejected).
-    /// Replace or feed from Approve/Reject API history once wired.
-    /// </summary>
-    public void LoadDummyRecentActivities()
-    {
-        DateTime now = DateTime.Now;
-        DateTime cutoffDate = now.Date.AddDays(-3); // Covers today + last 3 days = 4 days window
-
-        var dummyItems = new List<RecentActivityItem>
-        {
-            new()
-            {
-                DocNo = "PO-004812",
-                Doctype = "PO",
-                Title = "Switchgear Cabling",
-                ActionStatus = "Approved",
-                ActionDateTime = now.AddHours(-2)
-            },
-            new()
-            {
-                DocNo = "ROP-000914",
-                Doctype = "ROP",
-                Title = "Site Fuel Reorder",
-                ActionStatus = "Rejected",
-                ActionDateTime = now.AddDays(-1).AddHours(-3)
-            },
-            new()
-            {
-                DocNo = "PR-002109",
-                Doctype = "PR",
-                Title = "Control Panel Spares",
-                ActionStatus = "Approved",
-                ActionDateTime = now.AddDays(-2).AddHours(-1)
-            },
-            new()
-            {
-                DocNo = "TRV-000458",
-                Doctype = "Travel",
-                Title = "Islamabad Site Visit",
-                ActionStatus = "Approved",
-                ActionDateTime = now.AddDays(-3).AddHours(-2)
-            },
-            new()
-            {
-                DocNo = "PR-002088",
-                Doctype = "PR",
-                Title = "Extra Contingency Item",
-                ActionStatus = "Rejected",
-                ActionDateTime = now.AddDays(-3).AddHours(-5)
-            }
-        };
-
-        RecentActivities.Clear();
-        foreach (var entry in dummyItems
-            .Where(x => x.ActionDateTime >= cutoffDate)
-            .OrderByDescending(x => x.ActionDateTime))
-        {
-            RecentActivities.Add(entry);
-        }
     }
 
     public void AddRecentActivity(RecentActivityItem item)

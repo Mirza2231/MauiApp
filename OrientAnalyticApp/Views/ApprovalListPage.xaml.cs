@@ -45,7 +45,7 @@ public partial class ApprovalListPage : ContentPage
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
 
@@ -55,6 +55,13 @@ public partial class ApprovalListPage : ContentPage
         if (_viewModel.SelectedItem is null)
         {
             _viewModel.IsDetailsModalVisible = false;
+        }
+
+        if (ApprovalListViewModel.NeedsApprovalTabsRefresh)
+        {
+            ApprovalListViewModel.NeedsApprovalTabsRefresh = false;
+            await Task.Delay(300);
+            await _viewModel.LoadDataAsync(forceRefresh: true);
         }
     }
 

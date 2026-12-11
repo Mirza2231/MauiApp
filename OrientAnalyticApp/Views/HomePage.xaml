@@ -92,7 +92,12 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid>
+    <RefreshView IsRefreshing="{Binding IsLoadingCounts}"
+                 Command="{Binding RefreshCountsCommand}"
+                 RefreshColor="{DynamicResource Primary}">
+        <ScrollView Orientation="Vertical" VerticalScrollBarVisibility="Never">
+
+            <Grid>
         <!-- ===================== MAIN: fits on one screen ===================== -->
         <Grid RowDefinitions="Auto, Auto, Auto, *">
 
@@ -108,126 +113,117 @@
                     </LinearGradientBrush>
                 </Border.Background>
 
-                <Grid RowDefinitions="Auto, Auto" RowSpacing="14">
-                    <!-- Decorative rings -->
-                    <Ellipse Grid.RowSpan="2"
-                             WidthRequest="210" HeightRequest="210"
-                             Stroke="#14FFFFFF" StrokeThickness="26"
-                             HorizontalOptions="End" VerticalOptions="Start"
-                             Margin="0,-105,-85,0" InputTransparent="True" />
-                    <Ellipse Grid.RowSpan="2"
-                             WidthRequest="70" HeightRequest="70"
-                             Stroke="#0FFFFFFF" StrokeThickness="10"
-                             HorizontalOptions="Start" VerticalOptions="End"
-                             Margin="-30,0,0,-60" InputTransparent="True" />
+                    <Grid RowDefinitions="Auto, Auto" RowSpacing="14">
+                        <!-- Decorative rings -->
+                        <Ellipse Grid.RowSpan="2"
+             WidthRequest="210" HeightRequest="210"
+             Stroke="#14FFFFFF" StrokeThickness="26"
+             HorizontalOptions="End" VerticalOptions="Start"
+             Margin="0,-105,-85,0" InputTransparent="True" />
+                        <Ellipse Grid.RowSpan="2"
+             WidthRequest="70" HeightRequest="70"
+             Stroke="#0FFFFFFF" StrokeThickness="10"
+             HorizontalOptions="Start" VerticalOptions="End"
+             Margin="-30,0,0,-60" InputTransparent="True" />
 
-                    <!-- Brand + clock -->
-                    <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10">
-                        <Border Grid.Column="0"
-                                WidthRequest="40" HeightRequest="40"
-                                Padding="5"
-                                StrokeShape="RoundRectangle 12"
-                                Stroke="#55FFFFFF" StrokeThickness="1"
-                                BackgroundColor="#FFFFFF"
-                                VerticalOptions="Center">
-                            <Border.Shadow>
-                                <Shadow Brush="#000000" Opacity="0.18" Radius="8" Offset="0,3" />
-                            </Border.Shadow>
-                            <Image Source="oes_logo.png" Aspect="AspectFit" />
-                        </Border>
+                        <!-- Row 0: Brand (Left) + Logout (Right, replaces Refresh) -->
+                        <Grid Grid.Row="0"
+          ColumnDefinitions="Auto, *, Auto"
+          ColumnSpacing="10"
+          VerticalOptions="Center">
+                            <!-- Left: Logo + Brand -->
+                            <HorizontalStackLayout Grid.Column="0"
+                               Spacing="10"
+                               VerticalOptions="Center">
+                                <Border WidthRequest="40" HeightRequest="40"
+                    Padding="5"
+                    StrokeShape="RoundRectangle 12"
+                    Stroke="#55FFFFFF" StrokeThickness="1"
+                    BackgroundColor="#FFFFFF"
+                    VerticalOptions="Center">
+                                    <Border.Shadow>
+                                        <Shadow Brush="#000000" Opacity="0.18" Radius="8" Offset="0,3" />
+                                    </Border.Shadow>
+                                    <Image Source="oes_logo.png" Aspect="AspectFit" />
+                                </Border>
 
-                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="0">
-                            <Label Text="Orient Analytic App"
-                                   FontSize="15"
-                                   FontAttributes="Bold"
-                                   TextColor="{DynamicResource TextOnPrimary}"
-                                   LineBreakMode="TailTruncation" />
-                            <Label Text="ORIENT ENERGY SYSTEMS"
-                                   FontSize="9"
-                                   CharacterSpacing="1.3"
-                                   TextColor="{DynamicResource HeaderSubtitleText}"
-                                   LineBreakMode="TailTruncation" />
-                        </VerticalStackLayout>
-
-                        <Border Grid.Column="2"
-        Padding="11,7"
-        Stroke="#55FFFFFF"
-        StrokeThickness="1"
-        StrokeShape="RoundRectangle 14"
-        BackgroundColor="#26FFFFFF"
-        VerticalOptions="Center">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding RefreshCountsCommand}" />
-                            </Border.GestureRecognizers>
-                            <HorizontalStackLayout Spacing="6"
-                           VerticalOptions="Center"
-                           InputTransparent="True">
-                                <ActivityIndicator IsRunning="{Binding IsLoadingCounts}"
-                           IsVisible="{Binding IsLoadingCounts}"
-                           Color="{DynamicResource TextOnPrimary}"
-                           WidthRequest="14"
-                           HeightRequest="14"
-                           VerticalOptions="Center" />
-                                <Label Text="↻"
-               FontSize="15"
-               FontAttributes="Bold"
-               TextColor="{DynamicResource TextOnPrimary}"
-               VerticalOptions="Center"
-               InputTransparent="True" />
-                                <Label Text="Refresh"
-               FontSize="12"
-               FontAttributes="Bold"
-               TextColor="{DynamicResource TextOnPrimary}"
-               VerticalOptions="Center"
-               InputTransparent="True" />
+                                <VerticalStackLayout VerticalOptions="Center" Spacing="0">
+                                    <Label Text="Orient Analytic App"
+                       FontSize="15"
+                       FontAttributes="Bold"
+                       TextColor="{DynamicResource TextOnPrimary}"
+                       LineBreakMode="TailTruncation" />
+                                    <Label Text="ORIENT ENERGY SYSTEMS"
+                       FontSize="9"
+                       CharacterSpacing="1.3"
+                       TextColor="{DynamicResource HeaderSubtitleText}"
+                       LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
                             </HorizontalStackLayout>
-                        </Border>
-                    </Grid>
 
-                    <!-- Greeting + pending summary + actions -->
-                    <Grid Grid.Row="1" ColumnDefinitions="*, Auto" ColumnSpacing="10">
-                        <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                            <VerticalStackLayout Spacing="0">
-                                <Label Text="Welcome,"
-                                       FontSize="11.5"
-                                       TextColor="{DynamicResource HeaderSubtitleText}" />
-                                <Label Text="{Binding UserName}"
-                                       FontSize="17"
-                                       FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextOnPrimary}"
-                                       LineBreakMode="TailTruncation" />
-                            </VerticalStackLayout>
-
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Column="1" Spacing="7" VerticalOptions="Center">
-                            <Border Style="{StaticResource HeaderButton}">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenThemePickerCommand}" />
-                                </Border.GestureRecognizers>
-                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center" HorizontalOptions="Center">
-                                    <Ellipse WidthRequest="9" HeightRequest="9"
-                                             Fill="{DynamicResource Primary}"
-                                             Stroke="{DynamicResource TextOnPrimary}"
-                                             StrokeThickness="1.5"
-                                             VerticalOptions="Center" />
-                                    <Label Text="Theme" Style="{StaticResource HeaderButtonText}" />
-                                </HorizontalStackLayout>
-                            </Border>
-
-                            <Border Style="{StaticResource HeaderButton}">
+                            <!-- Right: Logout Button (replaces Refresh) -->
+                            <Border Grid.Column="2"
+                Padding="11,7"
+                Stroke="#55FFFFFF"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 14"
+                BackgroundColor="#26FFFFFF"
+                HorizontalOptions="End"
+                VerticalOptions="Center">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Command="{Binding LogoutCommand}" />
                                 </Border.GestureRecognizers>
-                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center" HorizontalOptions="Center">
-                                    <Image Source="ic_logout.png" WidthRequest="11" HeightRequest="11" VerticalOptions="Center" />
-                                    <Label Text="Logout" Style="{StaticResource HeaderButtonText}" />
+                                <HorizontalStackLayout Spacing="6"
+                                   VerticalOptions="Center"
+                                   InputTransparent="True">
+                                    <Image Source="ic_logout.png"
+                       WidthRequest="12"
+                       HeightRequest="12"
+                       VerticalOptions="Center"
+                       InputTransparent="True" />
+                                    <Label Text="Logout"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="{DynamicResource TextOnPrimary}"
+                       VerticalOptions="Center"
+                       InputTransparent="True" />
                                 </HorizontalStackLayout>
                             </Border>
-                        </VerticalStackLayout>
+                        </Grid>
+
+                        <!-- Row 1: Greeting (Left) + Theme Button (Right, stays in original place) -->
+                        <Grid Grid.Row="1" ColumnDefinitions="*, Auto" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
+                                <VerticalStackLayout Spacing="0">
+                                    <Label Text="Welcome,"
+                       FontSize="11.5"
+                       TextColor="{DynamicResource HeaderSubtitleText}" />
+                                    <Label Text="{Binding UserName}"
+                       FontSize="17"
+                       FontAttributes="Bold"
+                       TextColor="{DynamicResource TextOnPrimary}"
+                       LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="7" VerticalOptions="Center">
+                                <Border Style="{StaticResource HeaderButton}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenThemePickerCommand}" />
+                                    </Border.GestureRecognizers>
+                                    <HorizontalStackLayout Spacing="5" VerticalOptions="Center" HorizontalOptions="Center">
+                                        <Ellipse WidthRequest="9" HeightRequest="9"
+                             Fill="{DynamicResource Primary}"
+                             Stroke="{DynamicResource TextOnPrimary}"
+                             StrokeThickness="1.5"
+                             VerticalOptions="Center" />
+                                        <Label Text="Theme" Style="{StaticResource HeaderButtonText}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
                     </Grid>
-                </Grid>
-            </Border>
+                </Border>
 
             <!-- ========== ROW 1: FLOATING ANALYTICS CARD ========== -->
             <Border Grid.Row="1"
@@ -269,6 +265,7 @@
                             Stroke="{DynamicResource BorderSubtle}"
                             StrokeShape="RoundRectangle 14"
                             BackgroundColor="{DynamicResource TileBackground}">
+                        
                         <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                             <HorizontalStackLayout BindableLayout.ItemsSource="{Binding ChartFilterOptions}" Spacing="4">
                                 <BindableLayout.ItemTemplate>
@@ -684,4 +681,7 @@
             </Border>
         </Grid>
     </Grid>
+
+    </ScrollView>
+    </RefreshView>
 </ContentPage>

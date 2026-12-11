@@ -29,10 +29,10 @@ public partial class HomeViewModel : ObservableObject
     public IReadOnlyList<AppThemeOption> AvailableThemes => _themeService.AvailableThemes;
 
     public IReadOnlyList<string> ChartFilterOptions { get; } =
-        ["PR", "PO", "ROP", "Travel", "Leave", "Payment"];
+        ["All", "PR", "PO", "ROP", "Travel", "Leave", "Payment"];
 
     [ObservableProperty]
-    private string _selectedChartModule = "PR";
+    private string _selectedChartModule = "All";
 
     [ObservableProperty]
     private string _userName = string.Empty;
@@ -76,7 +76,6 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private int _rejectedCount;
 
-    private int _chartRefreshVersion;
     private int _chartRefreshStamp;
     public int ChartRefreshStamp
     {
@@ -158,11 +157,20 @@ public partial class HomeViewModel : ObservableObject
 
     public void ApplyChartModule(string? moduleKey)
     {
-        string key = string.IsNullOrWhiteSpace(moduleKey) ? "PR" : moduleKey.Trim();
-        if (string.Equals(key, "All", StringComparison.OrdinalIgnoreCase))
-            key = "PR";
-
+        string key = string.IsNullOrWhiteSpace(moduleKey) ? "All" : moduleKey.Trim();
         SelectedChartModule = key;
+
+        if (string.Equals(key, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var allModules = _liveModuleCounts
+                .Where(kvp => !string.Equals(kvp.Key, "All", StringComparison.OrdinalIgnoreCase))
+                .Select(kvp => kvp.Value);
+
+            PendingCount = allModules.Sum(x => Math.Max(0, x.Pending));
+            ApprovedCount = allModules.Sum(x => Math.Max(0, x.Approved));
+            RejectedCount = allModules.Sum(x => Math.Max(0, x.Reject));
+            return;
+        }
 
         if (_liveModuleCounts.TryGetValue(key, out var stats))
         {
@@ -177,6 +185,7 @@ public partial class HomeViewModel : ObservableObject
             RejectedCount = 0;
         }
     }
+
     [RelayCommand]
     public async Task RefreshCountsAsync()
     {
@@ -205,7 +214,8 @@ public partial class HomeViewModel : ObservableObject
             _liveModuleCounts.Clear();
 
             var groupedCounts = items
-                .Where(x => !string.IsNullOrWhiteSpace(x.DocType))
+                .Where(x => !string.IsNullOrWhiteSpace(x.DocType) &&
+                            !string.Equals(x.DocType.Trim(), "All", StringComparison.OrdinalIgnoreCase))
                 .GroupBy(x => x.DocType.Trim(), StringComparer.OrdinalIgnoreCase);
 
             foreach (var group in groupedCounts)

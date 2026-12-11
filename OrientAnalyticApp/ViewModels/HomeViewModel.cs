@@ -76,6 +76,21 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private int _rejectedCount;
 
+    private int _chartRefreshVersion;
+    private int _chartRefreshStamp;
+    public int ChartRefreshStamp
+    {
+        get => _chartRefreshStamp;
+        set => SetProperty(ref _chartRefreshStamp, value);
+    }
+
+    private string _lastRefreshStamp = string.Empty;
+    public string LastRefreshStamp
+    {
+        get => _lastRefreshStamp;
+        set => SetProperty(ref _lastRefreshStamp, value);
+    }
+
     public int TotalActionsCount =>
         Math.Max(0, PendingCount) + Math.Max(0, ApprovedCount) + Math.Max(0, RejectedCount);
 
@@ -222,6 +237,8 @@ public partial class HomeViewModel : ObservableObject
             }
 
             ApplyChartModule(SelectedChartModule);
+            LastRefreshStamp = $"Updated at {DateTime.Now:hh:mm:ss tt}";
+            ChartRefreshStamp++;
         }
         catch (OperationCanceledException)
         {

@@ -12,7 +12,7 @@
 
         <!-- 1. LAZY DETAILS MODAL TEMPLATE -->
         <ControlTemplate x:Key="DetailsModalTemplate">
-            <Grid BackgroundColor="#88000000"
+            <Grid BackgroundColor="#99000000"
                   Padding="16"
                   BindingContext="{Binding Source={RelativeSource TemplatedParent}, Path=BindingContext}"
                   x:DataType="vm:ApprovalListViewModel">
@@ -29,105 +29,126 @@
                         BackgroundColor="{DynamicResource CardBackground}"
                         Stroke="{DynamicResource BorderSubtle}"
                         StrokeThickness="1"
-                        StrokeShape="RoundRectangle 24"
+                        StrokeShape="RoundRectangle 26"
                         Padding="20">
+                    <Border.Shadow>
+                        <Shadow Brush="#000000" Opacity="0.30" Radius="28" Offset="0,10" />
+                    </Border.Shadow>
 
-                    <Grid RowDefinitions="Auto, *, Auto" RowSpacing="10">
+                    <Grid RowDefinitions="Auto, *, Auto" RowSpacing="12">
 
                         <!-- 1. Fixed Modal Header -->
                         <Grid Grid.Row="0" ColumnDefinitions="*, Auto" ColumnSpacing="8">
-                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                            <VerticalStackLayout Grid.Column="0" Spacing="6">
                                 <HorizontalStackLayout Spacing="10">
                                     <Label Text="{Binding SelectedItem.DisplayDocIdentifier}"
                                            FontSize="13"
                                            FontAttributes="Bold"
+                                           CharacterSpacing="0.4"
                                            TextColor="{DynamicResource Primary}"
                                            LineBreakMode="TailTruncation"
-                                           MaximumWidthRequest="200" />
-                                    <Label Text="{Binding SelectedItem.Status}"
-                                           FontSize="12"
-                                           FontAttributes="Bold"
-                                           TextColor="{Binding SelectedItem.StatusTextColor}" />
+                                           MaximumWidthRequest="200"
+                                           VerticalOptions="Center" />
+                                    <Border Padding="9,3"
+                                            BackgroundColor="Transparent"
+                                            Stroke="{Binding SelectedItem.StatusTextColor}"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 9"
+                                            VerticalOptions="Center">
+                                        <Label Text="{Binding SelectedItem.Status}"
+                                               FontSize="11"
+                                               FontAttributes="Bold"
+                                               TextColor="{Binding SelectedItem.StatusTextColor}" />
+                                    </Border>
                                 </HorizontalStackLayout>
                                 <Label Text="{Binding SelectedItem.DisplayTitle}"
-                                       FontSize="16"
+                                       FontSize="17"
                                        FontAttributes="Bold"
                                        TextColor="{DynamicResource TextPrimary}" />
                             </VerticalStackLayout>
 
-                            <Label Grid.Column="1"
-                                   Text="✕"
-                                   FontSize="18"
-                                   FontAttributes="Bold"
-                                   TextColor="{DynamicResource TextSecondary}"
-                                   Padding="8,4"
-                                   VerticalOptions="Start">
-                                <Label.GestureRecognizers>
+                            <Border Grid.Column="1"
+                                    WidthRequest="32" HeightRequest="32"
+                                    BackgroundColor="{DynamicResource TileBackground}"
+                                    Stroke="{DynamicResource BorderSubtle}"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16"
+                                    VerticalOptions="Start">
+                                <Border.GestureRecognizers>
                                     <TapGestureRecognizer Command="{Binding CloseModalCommand}" />
-                                </Label.GestureRecognizers>
-                            </Label>
+                                </Border.GestureRecognizers>
+                                <Label Text="✕"
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextSecondary}"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center" />
+                            </Border>
                         </Grid>
 
                         <!-- 2. Scrollable Details Only -->
                         <ScrollView Grid.Row="1"
                                     MaximumHeightRequest="360"
                                     VerticalScrollBarVisibility="Never">
-                            <VerticalStackLayout Spacing="10">
+                            <VerticalStackLayout Spacing="12">
 
                                 <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" />
 
                                 <!-- Metadata Grid -->
                                 <Grid ColumnDefinitions="*, *"
                                       RowDefinitions="Auto, Auto, Auto"
-                                      ColumnSpacing="12"
-                                      RowSpacing="8">
+                                      ColumnSpacing="14"
+                                      RowSpacing="14">
 
-                                    <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
-                                        <Label Text="REQUESTED BY" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="3">
+                                        <Label Text="REQUESTED BY" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
                                         <Label Text="{Binding SelectedItem.SubmitByName}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="2">
-                                        <Label Text="DEPARTMENT" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="3">
+                                        <Label Text="DEPARTMENT" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
                                         <Label Text="{Binding SelectedItem.DeptName}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="2">
-                                        <Label Text="DATE" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="3">
+                                        <Label Text="DATE" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
                                         <Label Text="{Binding SelectedItem.FormattedDocDate}" FontSize="13" TextColor="{DynamicResource TextPrimary}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
-                                        <Label Text="POOL / PROJECT" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="3">
+                                        <Label Text="POOL / PROJECT" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
                                         <Label Text="{Binding SelectedItem.CostCenterDisplay}" FontSize="13" TextColor="{DynamicResource TextPrimary}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Row="2" Grid.Column="0" Spacing="2">
-                                        <Label Text="VENDOR / SUPPLIER" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                    <VerticalStackLayout Grid.Row="2" Grid.Column="0" Spacing="3">
+                                        <Label Text="VENDOR / SUPPLIER" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
                                         <Label Text="{Binding SelectedItem.SupplierDisplay}" FontSize="13" TextColor="{DynamicResource TextPrimary}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="2">
-                                        <Label Text="AMOUNT" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
-                                        <Label Text="{Binding SelectedItem.FormattedAmount}" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource Primary}" />
+                                    <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="3">
+                                        <Label Text="AMOUNT" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
+                                        <Label Text="{Binding SelectedItem.FormattedAmount}" FontSize="16" FontAttributes="Bold" TextColor="{DynamicResource Primary}" />
                                     </VerticalStackLayout>
                                 </Grid>
 
                                 <!-- Workflow Details Box -->
-                                <Border Padding="10"
+                                <Border Padding="0"
                                         BackgroundColor="{DynamicResource TileBackground}"
                                         Stroke="{DynamicResource BorderSubtle}"
                                         StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 12">
-                                    <VerticalStackLayout Spacing="4">
-                                        <Label Text="WORKFLOW SUMMARY" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
-                                        <Label Text="{Binding SelectedItem.LineItemsDisplay}" FontSize="12" TextColor="{DynamicResource TextPrimary}" LineHeight="1.3" />
-                                    </VerticalStackLayout>
+                                        StrokeShape="RoundRectangle 14">
+                                    <Grid ColumnDefinitions="4, *">
+                                        <BoxView Grid.Column="0" Color="{DynamicResource Primary}" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="4" Padding="12,10">
+                                            <Label Text="WORKFLOW SUMMARY" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
+                                            <Label Text="{Binding SelectedItem.LineItemsDisplay}" FontSize="12" TextColor="{DynamicResource TextPrimary}" LineHeight="1.35" />
+                                        </VerticalStackLayout>
+                                    </Grid>
                                 </Border>
 
                                 <!-- Remarks -->
-                                <VerticalStackLayout Spacing="2">
-                                    <Label Text="REMARKS" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="REMARKS" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" TextColor="{DynamicResource TextSecondary}" />
                                     <Label Text="{Binding SelectedItem.RemarksDisplay}" FontSize="12" TextColor="{DynamicResource TextSecondary}" />
                                 </VerticalStackLayout>
 
@@ -135,21 +156,23 @@
                         </ScrollView>
 
                         <!-- 3. Always-Visible Action Footer (Details Modal) -->
-                        <VerticalStackLayout Grid.Row="2" Spacing="8">
+                        <VerticalStackLayout Grid.Row="2" Spacing="10">
                             <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" />
 
                             <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
                                 <Button Grid.Column="0"
                                         Text="OPEN PDF"
                                         Command="{Binding OpenPdfCommand}"
-                                        BackgroundColor="{DynamicResource TileBackground}"
-                                        TextColor="{DynamicResource TextPrimary}"
-                                        BorderColor="{DynamicResource BorderSubtle}"
-                                        BorderWidth="1"
+                                        BackgroundColor="{DynamicResource Primary}"
+                                        TextColor="{DynamicResource TextOnPrimary}"
                                         FontAttributes="Bold"
                                         FontSize="12"
-                                        HeightRequest="42"
-                                        CornerRadius="12">
+                                        CharacterSpacing="0.4"
+                                        HeightRequest="46"
+                                        CornerRadius="14">
+                                    <Button.Shadow>
+                                        <Shadow Brush="{DynamicResource Primary}" Opacity="0.30" Radius="10" Offset="0,4" />
+                                    </Button.Shadow>
                                     <Button.Triggers>
                                         <DataTrigger TargetType="Button"
                                                      Binding="{Binding SelectedItem.HasAccessFolder}"
@@ -163,14 +186,14 @@
                                         Text="Supporting Document"
                                         IsVisible="{Binding SelectedItem.HasAccessFolder}"
                                         Command="{Binding OpenAccessFolderCommand}"
-                                        BackgroundColor="{DynamicResource TileBackground}"
+                                        BackgroundColor="Transparent"
                                         TextColor="{DynamicResource Primary}"
-                                        BorderColor="{DynamicResource BorderSubtle}"
-                                        BorderWidth="1"
+                                        BorderColor="{DynamicResource Primary}"
+                                        BorderWidth="1.2"
                                         FontAttributes="Bold"
-                                        FontSize="10"
-                                        HeightRequest="42"
-                                        CornerRadius="12" />
+                                        FontSize="10.5"
+                                        HeightRequest="46"
+                                        CornerRadius="14" />
                             </Grid>
                         </VerticalStackLayout>
 
@@ -191,7 +214,7 @@
                         MaximumWidthRequest="520"
                         BackgroundColor="#FFFFFF"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 20"
+                        StrokeShape="RoundRectangle 22"
                         Padding="0">
                     <Border.Shadow>
                         <Shadow Brush="#000000" Opacity="0.35" Radius="30" Offset="0,10" />
@@ -282,7 +305,7 @@
                                     Padding="3"
                                     StrokeThickness="1"
                                     Stroke="#E5E7EB"
-                                    StrokeShape="RoundRectangle 10"
+                                    StrokeShape="RoundRectangle 12"
                                     BackgroundColor="#FFFFFF">
                                 <HorizontalStackLayout Spacing="2">
                                     <Button Text="−"
@@ -291,7 +314,7 @@
                                             Padding="0"
                                             FontSize="16"
                                             FontAttributes="Bold"
-                                            CornerRadius="8"
+                                            CornerRadius="9"
                                             BackgroundColor="Transparent"
                                             TextColor="#374151"
                                             Clicked="OnZoomOutClicked" />
@@ -300,7 +323,7 @@
                                             Padding="10,0"
                                             FontSize="11"
                                             FontAttributes="Bold"
-                                            CornerRadius="8"
+                                            CornerRadius="9"
                                             BackgroundColor="#F3F4F6"
                                             TextColor="#111827"
                                             Clicked="OnZoomResetClicked" />
@@ -310,7 +333,7 @@
                                             Padding="0"
                                             FontSize="16"
                                             FontAttributes="Bold"
-                                            CornerRadius="8"
+                                            CornerRadius="9"
                                             BackgroundColor="Transparent"
                                             TextColor="#374151"
                                             Clicked="OnZoomInClicked" />
@@ -322,11 +345,11 @@
                         <Grid Grid.Row="2" BackgroundColor="#F3F4F6" Padding="10,0,10,10">
                             <Border StrokeThickness="1"
                                     Stroke="#E5E7EB"
-                                    StrokeShape="RoundRectangle 10"
+                                    StrokeShape="RoundRectangle 12"
                                     BackgroundColor="White"
                                     Padding="0">
                                 <Border.Shadow>
-                                    <Shadow Brush="#000000" Opacity="0.08" Radius="10" Offset="0,3" />
+                                    <Shadow Brush="#000000" Opacity="0.10" Radius="12" Offset="0,3" />
                                 </Border.Shadow>
                                 <WebView x:Name="ReportPreviewWebView"
                                          MinimumHeightRequest="260"
@@ -342,7 +365,7 @@
                                 StrokeThickness="0"
                                 Padding="14,12,14,14">
                             <Border.Shadow>
-                                <Shadow Brush="#000000" Opacity="0.06" Radius="10" Offset="0,-3" />
+                                <Shadow Brush="#000000" Opacity="0.08" Radius="12" Offset="0,-3" />
                             </Border.Shadow>
 
                             <VerticalStackLayout Spacing="10">
@@ -360,7 +383,7 @@
                                                 BackgroundColor="#FFFFFF"
                                                 Stroke="{DynamicResource BorderSubtle}"
                                                 StrokeThickness="1"
-                                                StrokeShape="RoundRectangle 12">
+                                                StrokeShape="RoundRectangle 14">
                                             <Entry Text="{Binding ActionRemarks, Mode=TwoWay}"
                                                    Placeholder="Enter remarks (optional or required before action)..."
                                                    PlaceholderColor="#9CA3AF"
@@ -382,8 +405,8 @@
                                                 FontAttributes="Bold"
                                                 FontSize="12.5"
                                                 CharacterSpacing="0.6"
-                                                HeightRequest="46"
-                                                CornerRadius="12" />
+                                                HeightRequest="48"
+                                                CornerRadius="14" />
 
                                         <Button Grid.Column="1"
                                                 Text="✓  APPROVE"
@@ -393,8 +416,12 @@
                                                 FontAttributes="Bold"
                                                 FontSize="12.5"
                                                 CharacterSpacing="0.6"
-                                                HeightRequest="46"
-                                                CornerRadius="12" />
+                                                HeightRequest="48"
+                                                CornerRadius="14">
+                                            <Button.Shadow>
+                                                <Shadow Brush="#15803D" Opacity="0.35" Radius="10" Offset="0,4" />
+                                            </Button.Shadow>
+                                        </Button>
                                     </Grid>
 
                                     <BoxView HeightRequest="1" Color="{DynamicResource BorderSubtle}" Margin="0,2" />
@@ -412,8 +439,8 @@
                                             FontAttributes="Bold"
                                             FontSize="11"
                                             CharacterSpacing="0.4"
-                                            HeightRequest="42"
-                                            CornerRadius="12" />
+                                            HeightRequest="44"
+                                            CornerRadius="14" />
 
                                     <Button Grid.Column="1"
                                             Text="PRINT / SAVE PDF"
@@ -423,8 +450,8 @@
                                             FontAttributes="Bold"
                                             FontSize="11"
                                             CharacterSpacing="0.4"
-                                            HeightRequest="42"
-                                            CornerRadius="12" />
+                                            HeightRequest="44"
+                                            CornerRadius="14" />
                                 </Grid>
                             </VerticalStackLayout>
                         </Border>
@@ -444,18 +471,32 @@
                 </LinearGradientBrush>
             </Grid.Background>
 
-            <!-- 1. Crimson Header with Back Button -->
+            <!-- 1. Gradient Header with Back Button -->
             <Grid Grid.Row="0"
-                  Padding="18,18,18,22"
+                  Padding="18,20,18,26"
                   ColumnDefinitions="Auto, *, Auto"
                   ColumnSpacing="12">
 
+                <!-- Decorative soft circles -->
+                <Ellipse Grid.ColumnSpan="3"
+                         WidthRequest="140" HeightRequest="140"
+                         Fill="#14FFFFFF"
+                         HorizontalOptions="End" VerticalOptions="Start"
+                         Margin="0,-70,-50,0"
+                         InputTransparent="True" />
+                <Ellipse Grid.ColumnSpan="3"
+                         WidthRequest="90" HeightRequest="90"
+                         Fill="#0FFFFFFF"
+                         HorizontalOptions="Start" VerticalOptions="End"
+                         Margin="-30,0,0,-60"
+                         InputTransparent="True" />
+
                 <Border Grid.Column="0"
                         Padding="12,8"
-                        Stroke="#55FFFFFF"
+                        Stroke="#66FFFFFF"
                         StrokeThickness="1"
-                        StrokeShape="RoundRectangle 12"
-                        BackgroundColor="#24000000"
+                        StrokeShape="RoundRectangle 14"
+                        BackgroundColor="#26FFFFFF"
                         VerticalOptions="Center">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding GoBackCommand}" />
@@ -475,120 +516,124 @@
 
                 <VerticalStackLayout Grid.Column="1"
                                      VerticalOptions="Center"
-                                     Spacing="1">
+                                     Spacing="2">
                     <Label Text="{Binding PageTitle}"
-                           FontSize="18"
+                           FontSize="20"
                            FontAttributes="Bold"
                            TextColor="{DynamicResource TextOnPrimary}"
                            LineBreakMode="TailTruncation" />
                     <Label Text="{Binding QueueSubtitle}"
-                           FontSize="11"
+                           FontSize="11.5"
                            TextColor="{DynamicResource HeaderSubtitleText}" />
                 </VerticalStackLayout>
 
                 <Border Grid.Column="2"
-                        Padding="10,6"
+                        Padding="12,7"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 12"
+                        StrokeShape="RoundRectangle 14"
                         BackgroundColor="{DynamicResource IconBoxBackground}"
                         VerticalOptions="Center">
+                    <Border.Shadow>
+                        <Shadow Brush="#000000" Opacity="0.2" Radius="8" Offset="0,3" />
+                    </Border.Shadow>
                     <Label Text="{Binding CountBadgeText}"
-                           FontSize="11"
+                           FontSize="12"
                            FontAttributes="Bold"
                            TextColor="{DynamicResource Primary}" />
                 </Border>
             </Grid>
 
-            <!-- 2. Curved White Bottom Sheet -->
+            <!-- 2. Curved Bottom Sheet -->
             <Border Grid.Row="1"
                     BackgroundColor="{DynamicResource SheetBackground}"
                     StrokeThickness="0"
-                    StrokeShape="RoundRectangle 30,30,0,0"
-                    Padding="14,16,14,0">
+                    StrokeShape="RoundRectangle 32,32,0,0"
+                    Padding="14,18,14,0">
 
                 <Grid RowDefinitions="Auto, Auto, Auto, Auto, *">
 
-                    <!-- Pending / Non-Pending Tabs -->
-                    <Grid Grid.Row="0"
-                          ColumnDefinitions="*, *"
-                          ColumnSpacing="8"
-                          Margin="2,0,2,10">
+                    <!-- Pending / Processed segmented tabs -->
+                    <Border Grid.Row="0"
+                            Margin="2,0,2,12"
+                            Padding="4"
+                            BackgroundColor="{DynamicResource TileBackground}"
+                            Stroke="{DynamicResource BorderSubtle}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 16">
+                        <Grid ColumnDefinitions="*, *" ColumnSpacing="4">
 
-                        <Border Grid.Column="0"
-                                Padding="10,9"
-                                StrokeShape="RoundRectangle 12"
-                                StrokeThickness="1">
-                            <Border.Triggers>
-                                <DataTrigger TargetType="Border" Binding="{Binding IsPendingTab}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource Primary}" />
-                                    <Setter Property="Stroke" Value="{DynamicResource Primary}" />
-                                </DataTrigger>
-                                <DataTrigger TargetType="Border" Binding="{Binding IsPendingTab}" Value="False">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource TileBackground}" />
-                                    <Setter Property="Stroke" Value="{DynamicResource BorderSubtle}" />
-                                </DataTrigger>
-                            </Border.Triggers>
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding SelectPendingTabCommand}" />
-                            </Border.GestureRecognizers>
-                            <Label Text="Pending"
-                                   FontSize="12"
-                                   FontAttributes="Bold"
-                                   HorizontalTextAlignment="Center">
-                                <Label.Triggers>
-                                    <DataTrigger TargetType="Label" Binding="{Binding IsPendingTab}" Value="True">
-                                        <Setter Property="TextColor" Value="{DynamicResource TextOnPrimary}" />
+                            <Border Grid.Column="0"
+                                    Padding="10,10"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="0">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsPendingTab}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource Primary}" />
                                     </DataTrigger>
-                                    <DataTrigger TargetType="Label" Binding="{Binding IsPendingTab}" Value="False">
-                                        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsPendingTab}" Value="False">
+                                        <Setter Property="BackgroundColor" Value="Transparent" />
                                     </DataTrigger>
-                                </Label.Triggers>
-                            </Label>
-                        </Border>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectPendingTabCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="Pending"
+                                       FontSize="12.5"
+                                       FontAttributes="Bold"
+                                       HorizontalTextAlignment="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsPendingTab}" Value="True">
+                                            <Setter Property="TextColor" Value="{DynamicResource TextOnPrimary}" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsPendingTab}" Value="False">
+                                            <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Border>
 
-                        <Border Grid.Column="1"
-                                Padding="10,9"
-                                StrokeShape="RoundRectangle 12"
-                                StrokeThickness="1">
-                            <Border.Triggers>
-                                <DataTrigger TargetType="Border" Binding="{Binding IsNonPendingTab}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource Primary}" />
-                                    <Setter Property="Stroke" Value="{DynamicResource Primary}" />
-                                </DataTrigger>
-                                <DataTrigger TargetType="Border" Binding="{Binding IsNonPendingTab}" Value="False">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource TileBackground}" />
-                                    <Setter Property="Stroke" Value="{DynamicResource BorderSubtle}" />
-                                </DataTrigger>
-                            </Border.Triggers>
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding SelectNonPendingTabCommand}" />
-                            </Border.GestureRecognizers>
-                            <Label Text="Processed"
-                                   FontSize="12"
-                                   FontAttributes="Bold"
-                                   HorizontalTextAlignment="Center">
-                                <Label.Triggers>
-                                    <DataTrigger TargetType="Label" Binding="{Binding IsNonPendingTab}" Value="True">
-                                        <Setter Property="TextColor" Value="{DynamicResource TextOnPrimary}" />
+                            <Border Grid.Column="1"
+                                    Padding="10,10"
+                                    StrokeShape="RoundRectangle 12"
+                                    StrokeThickness="0">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsNonPendingTab}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource Primary}" />
                                     </DataTrigger>
-                                    <DataTrigger TargetType="Label" Binding="{Binding IsNonPendingTab}" Value="False">
-                                        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsNonPendingTab}" Value="False">
+                                        <Setter Property="BackgroundColor" Value="Transparent" />
                                     </DataTrigger>
-                                </Label.Triggers>
-                            </Label>
-                        </Border>
-                    </Grid>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectNonPendingTabCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="Processed"
+                                       FontSize="12.5"
+                                       FontAttributes="Bold"
+                                       HorizontalTextAlignment="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsNonPendingTab}" Value="True">
+                                            <Setter Property="TextColor" Value="{DynamicResource TextOnPrimary}" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsNonPendingTab}" Value="False">
+                                            <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Border>
+                        </Grid>
+                    </Border>
 
-                    <!-- Non-Pending Only: Approved / Rejected Filters -->
+                    <!-- Non-Pending Only: Approved / Rejected filter chips -->
                     <Grid Grid.Row="1"
                           ColumnDefinitions="*, *"
                           ColumnSpacing="8"
-                          Margin="2,0,2,10"
+                          Margin="2,0,2,12"
                           IsVisible="{Binding IsNonPendingTab}">
 
                         <Border Grid.Column="0"
-                                Padding="10,7"
-                                StrokeShape="RoundRectangle 10"
+                                Padding="10,8"
+                                StrokeShape="RoundRectangle 20"
                                 StrokeThickness="1">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding IsFilterApproved}" Value="True">
@@ -604,7 +649,7 @@
                                 <TapGestureRecognizer Command="{Binding SelectStatusFilterCommand}" CommandParameter="Approved" />
                             </Border.GestureRecognizers>
                             <Label Text="Approved"
-                                   FontSize="11"
+                                   FontSize="11.5"
                                    FontAttributes="Bold"
                                    HorizontalTextAlignment="Center">
                                 <Label.Triggers>
@@ -619,8 +664,8 @@
                         </Border>
 
                         <Border Grid.Column="1"
-                                Padding="10,7"
-                                StrokeShape="RoundRectangle 10"
+                                Padding="10,8"
+                                StrokeShape="RoundRectangle 20"
                                 StrokeThickness="1">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding IsFilterRejected}" Value="True">
@@ -636,7 +681,7 @@
                                 <TapGestureRecognizer Command="{Binding SelectStatusFilterCommand}" CommandParameter="Rejected" />
                             </Border.GestureRecognizers>
                             <Label Text="Rejected"
-                                   FontSize="11"
+                                   FontSize="11.5"
                                    FontAttributes="Bold"
                                    HorizontalTextAlignment="Center">
                                 <Label.Triggers>
@@ -653,18 +698,22 @@
 
                     <!-- Search Bar -->
                     <Border Grid.Row="2"
-                            Margin="2,0,2,10"
-                            Padding="12,2"
+                            Margin="2,0,2,12"
+                            Padding="14,0"
                             BackgroundColor="{DynamicResource TileBackground}"
                             Stroke="{DynamicResource BorderSubtle}"
                             StrokeThickness="1"
-                            StrokeShape="RoundRectangle 12">
-                        <Entry Placeholder="Search by Doc No, Name, Dept, or Vendor..."
-                               PlaceholderColor="{DynamicResource TextSecondary}"
-                               Text="{Binding SearchText}"
-                               TextColor="{DynamicResource TextPrimary}"
-                               FontSize="13"
-                               ClearButtonVisibility="WhileEditing" />
+                            StrokeShape="RoundRectangle 16">
+                        <Border.Shadow>
+                            <Shadow Brush="#000000" Opacity="0.05" Radius="8" Offset="0,2" />
+                        </Border.Shadow>
+                        <Entry
+                                   Placeholder="Search by Doc No, Name, Dept, or Vendor..."
+                                   PlaceholderColor="{DynamicResource TextSecondary}"
+                                   Text="{Binding SearchText}"
+                                   TextColor="{DynamicResource TextPrimary}"
+                                   FontSize="13"
+                                   ClearButtonVisibility="WhileEditing" />
                     </Border>
 
                     <!-- List Header -->
@@ -672,9 +721,9 @@
                            Text="{Binding ListHeaderLabel}"
                            FontSize="11"
                            FontAttributes="Bold"
-                           CharacterSpacing="1.2"
+                           CharacterSpacing="1.4"
                            TextColor="{DynamicResource TextSecondary}"
-                           Margin="6,0,6,8" />
+                           Margin="8,0,6,10" />
 
                     <!-- Pull-to-Refresh + Virtualized CollectionView -->
                     <RefreshView Grid.Row="4"
@@ -688,14 +737,14 @@
                                         SelectionMode="None">
 
                             <CollectionView.ItemsLayout>
-                                <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                                <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
                             </CollectionView.ItemsLayout>
 
                             <CollectionView.EmptyView>
                                 <VerticalStackLayout VerticalOptions="Center"
                                                      HorizontalOptions="Center"
                                                      Padding="24"
-                                                     Spacing="6"
+                                                     Spacing="8"
                                                      IsVisible="{Binding IsEmpty}">
                                     <Label Text="{Binding EmptyMessage}"
                                            FontSize="16"
@@ -711,33 +760,50 @@
 
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="models:ApprovalWorkFlowItem">
-                                    <Border Padding="14,12"
+                                    <Border Padding="0"
+                                            Margin="2,0,2,2"
                                             BackgroundColor="{DynamicResource TileBackground}"
                                             Stroke="{DynamicResource BorderSubtle}"
                                             StrokeThickness="1"
-                                            StrokeShape="RoundRectangle 16">
+                                            StrokeShape="RoundRectangle 18">
+                                        <Border.Shadow>
+                                            <Shadow Brush="#000000" Opacity="0.08" Radius="10" Offset="0,3" />
+                                        </Border.Shadow>
 
-                                        <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                                        <Grid ColumnDefinitions="6, *, Auto" ColumnSpacing="0">
 
-                                            <VerticalStackLayout Grid.Column="0"
-                                                                 Spacing="4"
+                                            <!-- Status accent bar -->
+                                            <BoxView Grid.Column="0"
+                                                     Color="{Binding StatusTextColor}" />
+
+                                            <VerticalStackLayout Grid.Column="1"
+                                                                 Spacing="5"
+                                                                 Padding="14,13,8,13"
                                                                  VerticalOptions="Center">
 
-                                                <HorizontalStackLayout Spacing="10">
+                                                <HorizontalStackLayout Spacing="8">
                                                     <Label Text="{Binding DisplayDocIdentifier}"
                                                            FontSize="12"
                                                            FontAttributes="Bold"
                                                            TextColor="{DynamicResource Primary}"
                                                            LineBreakMode="TailTruncation"
-                                                           MaximumWidthRequest="150" />
-                                                    <Label Text="{Binding Status}"
-                                                           FontSize="11"
-                                                           FontAttributes="Bold"
-                                                           TextColor="{Binding StatusTextColor}" />
+                                                           MaximumWidthRequest="140"
+                                                           VerticalOptions="Center" />
+                                                    <Border Padding="8,2"
+                                                            BackgroundColor="Transparent"
+                                                            Stroke="{Binding StatusTextColor}"
+                                                            StrokeThickness="1"
+                                                            StrokeShape="RoundRectangle 9"
+                                                            VerticalOptions="Center">
+                                                        <Label Text="{Binding Status}"
+                                                               FontSize="10"
+                                                               FontAttributes="Bold"
+                                                               TextColor="{Binding StatusTextColor}" />
+                                                    </Border>
                                                 </HorizontalStackLayout>
 
                                                 <Label Text="{Binding DisplayTitle}"
-                                                       FontSize="14"
+                                                       FontSize="14.5"
                                                        FontAttributes="Bold"
                                                        TextColor="{DynamicResource TextPrimary}"
                                                        MaxLines="2"
@@ -750,17 +816,21 @@
                                                        LineBreakMode="TailTruncation" />
 
                                                 <Label Text="{Binding AmountDateLine}"
-                                                       FontSize="12"
+                                                       FontSize="12.5"
                                                        FontAttributes="Bold"
                                                        TextColor="{DynamicResource TextPrimary}" />
                                             </VerticalStackLayout>
 
-                                            <Border Grid.Column="1"
+                                            <Border Grid.Column="2"
+                                                    Margin="4,0,14,0"
                                                     Padding="14,10"
                                                     StrokeThickness="0"
-                                                    StrokeShape="RoundRectangle 10"
+                                                    StrokeShape="RoundRectangle 12"
                                                     BackgroundColor="{DynamicResource Primary}"
                                                     VerticalOptions="Center">
+                                                <Border.Shadow>
+                                                    <Shadow Brush="{DynamicResource Primary}" Opacity="0.30" Radius="8" Offset="0,3" />
+                                                </Border.Shadow>
                                                 <Border.GestureRecognizers>
                                                     <TapGestureRecognizer
                                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalListViewModel}}, Path=OpenDetailsCommand}"
@@ -818,15 +888,18 @@
 
         <!-- DETAILS OPENING LOADER OVERLAY -->
         <Grid IsVisible="{Binding IsOpeningDetails}"
-              BackgroundColor="#66000000"
+              BackgroundColor="#80000000"
               InputTransparent="False"
               ZIndex="30">
-            <Border Padding="20,16"
+            <Border Padding="24,18"
                     BackgroundColor="{DynamicResource CardBackground}"
                     StrokeThickness="0"
-                    StrokeShape="RoundRectangle 16"
+                    StrokeShape="RoundRectangle 20"
                     HorizontalOptions="Center"
                     VerticalOptions="Center">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Opacity="0.3" Radius="20" Offset="0,6" />
+                </Border.Shadow>
                 <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
                     <ActivityIndicator IsRunning="True"
                                        Color="{DynamicResource Primary}"

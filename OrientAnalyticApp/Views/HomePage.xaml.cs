@@ -27,11 +27,26 @@ public partial class HomePage : ContentPage
             or nameof(HomeViewModel.ApprovedCount)
             or nameof(HomeViewModel.RejectedCount)
             or nameof(HomeViewModel.SelectedChartModule)
-            or nameof(HomeViewModel.SelectedThemeKey))
+            or nameof(HomeViewModel.SelectedThemeKey)
+            or nameof(HomeViewModel.ChartRefreshStamp))
         {
             bool shouldAnimate = e.PropertyName != nameof(HomeViewModel.SelectedThemeKey);
             RefreshDonutChart(animate: shouldAnimate);
+
+            if (e.PropertyName == nameof(HomeViewModel.ChartRefreshStamp))
+            {
+                _ = PulseDonutChartAsync();
+            }
         }
+    }
+
+    private async Task PulseDonutChartAsync()
+    {
+        if (ApprovalDonutView is null)
+            return;
+
+        await ApprovalDonutView.ScaleTo(0.96, 110, Easing.CubicOut);
+        await ApprovalDonutView.ScaleTo(1.0, 110, Easing.CubicIn);
     }
 
     private void ApplyDonutThemeColors()

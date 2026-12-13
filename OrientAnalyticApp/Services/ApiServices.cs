@@ -496,6 +496,72 @@ namespace OrientAnalyticApp.Services
             }
         }
 
+        public async Task<bool> RegisterDeviceTokenAsync(
+    string empId,
+    string deviceToken,
+    string platform = "Android",
+    CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(empId) || string.IsNullOrWhiteSpace(deviceToken))
+                return false;
+
+            string safeEmpId = Uri.EscapeDataString(empId.Trim());
+            string safeToken = Uri.EscapeDataString(deviceToken.Trim());
+            string safePlatform = Uri.EscapeDataString(string.IsNullOrWhiteSpace(platform) ? "Android" : platform.Trim());
+
+            string endpoint =
+                $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/RegisterDeviceToken?EmpId={safeEmpId}&DeviceToken={safeToken}&Platform={safePlatform}";
+
+            try
+            {
+                return await ExecuteWithNetworkTrackingAsync(async () =>
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                    using var response = await _httpClient.SendAsync(request, ct);
+                    return response.IsSuccessStatusCode;
+                });
+            }
+            catch (Exception ex)
+            {
+                string msg = $"[ApiServices.RegisterDeviceTokenAsync] {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+                return false;
+            }
+        }
+
+        public async Task<bool> UnregisterDeviceTokenAsync(
+            string deviceToken,
+            string? empId = null,
+            CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(deviceToken))
+                return false;
+
+            string safeToken = Uri.EscapeDataString(deviceToken.Trim());
+            string endpoint = string.IsNullOrWhiteSpace(empId)
+                ? $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/UnregisterDeviceToken?DeviceToken={safeToken}"
+                : $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/UnregisterDeviceToken?DeviceToken={safeToken}&EmpId={Uri.EscapeDataString(empId.Trim())}";
+
+            try
+            {
+                return await ExecuteWithNetworkTrackingAsync(async () =>
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                    using var response = await _httpClient.SendAsync(request, ct);
+                    return response.IsSuccessStatusCode;
+                });
+            }
+            catch (Exception ex)
+            {
+                string msg = $"[ApiServices.UnregisterDeviceTokenAsync] {ex}";
+                Console.WriteLine(msg);
+                System.Diagnostics.Debug.WriteLine(msg);
+                return false;
+            }
+        }
+
+
         private async Task<T> ExecuteWithNetworkTrackingAsync<T>(Func<Task<T>> action)
         {
             _networkStatus?.RefreshConnectivityState();
@@ -752,6 +818,97 @@ namespace OrientAnalyticApp.Services
                 System.Diagnostics.Debug.WriteLine(errMsg);
                 throw new InvalidOperationException(FriendlyLoadErrorMessage, ex);
             }
+        }
+
+
+        public async Task<List<RecentActivityItem>> GetEmployeeRecentActivityAsync(
+    string empId,
+    CancellationToken cancellationToken = default)
+        {
+            string cleanEmpId = empId?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(cleanEmpId))
+                return new List<RecentActivityItem>();
+
+            string endpoint =
+                $"{BaseUrl.TrimEnd('/')}/approval/ApprovalWorkFlow/GetEmployeeRecentActivity?EmpId={Uri.EscapeDataString(cleanEmpId)}";
+
+            string rawBody = await ExecuteWithNetworkTrackingAsync(async () =>
+            {
+                using HttpResponseMessage response = await _httpClient.GetAsync(endpoint, cancellationToken);
+                string body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new HttpRequestException(
+                        $"Recent activity API failed with status {(int)response.StatusCode}: {TruncateForLog(body)}");
+                }
+
+                return body;
+            });
+
+            if (string.IsNullOrWhiteSpace(rawBody))
+                return new List<RecentActivityItem>();
+
+            using JsonDocument doc = JsonDocument.Parse(rawBody);
+            JsonElement root = doc.RootElement;
+
+            if (root.TryGetProperty("success", out var successProp) &&
+                successProp.ValueKind == JsonValueKind.False)
+            {
+                return new List<RecentActivityItem>();
+            }
+
+            if (!root.TryGetProperty("data", out var dataProp) ||
+                dataProp.ValueKind != JsonValueKind.Array)
+            {
+                return new List<RecentActivityItem>();
+            }
+
+            var result = new List<RecentActivityItem>();
+
+            foreach (var element in dataProp.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                string statusUpdateRaw = GetRecentActivityString(element, "StatusUpdateTime");
+                string createdDateRaw = GetRecentActivityString(element, "CreatedDate");
+
+                DateTime parsedDate = DateTime.Now;
+                if (!string.IsNullOrWhiteSpace(statusUpdateRaw) && DateTime.TryParse(statusUpdateRaw, out var updDt))
+                    parsedDate = updDt;
+                else if (!string.IsNullOrWhiteSpace(createdDateRaw) && DateTime.TryParse(createdDateRaw, out var crtDt))
+                    parsedDate = crtDt;
+
+                result.Add(new RecentActivityItem
+                {
+                    Doctype = GetRecentActivityString(element, "DocType"),
+                    DocNo = GetRecentActivityString(element, "Documentno"),
+                    Title = GetRecentActivityString(element, "Heading"),
+                    ActionStatus = GetRecentActivityString(element, "Status"),
+                    Remarks = GetRecentActivityString(element, "Remarks"),
+                    AccessFolder = GetRecentActivityString(element, "AccessFolder"),
+                    ActionDateTime = parsedDate
+                });
+            }
+
+            return result
+                .OrderByDescending(x => x.ActionDateTime)
+                .ToList();
+        }
+
+        private static string GetRecentActivityString(JsonElement obj, string propertyName)
+        {
+            if (!obj.TryGetProperty(propertyName, out var prop) ||
+                prop.ValueKind == JsonValueKind.Null ||
+                prop.ValueKind == JsonValueKind.Undefined)
+            {
+                return string.Empty;
+            }
+
+            return prop.ValueKind == JsonValueKind.String
+                ? prop.GetString()?.Trim() ?? string.Empty
+                : prop.ToString().Trim();
         }
 
 

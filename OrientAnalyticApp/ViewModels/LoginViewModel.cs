@@ -14,6 +14,7 @@ public partial class LoginViewModel : ObservableObject
     private readonly ApiServices _apiServices;
     private readonly ISessionService _sessionService;
     private readonly IApprovalNotificationService? _notificationService;
+    private readonly PushTokenManager? _pushTokenManager;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -44,11 +45,13 @@ public partial class LoginViewModel : ObservableObject
     public LoginViewModel(
         ApiServices apiServices,
         ISessionService sessionService,
-        IApprovalNotificationService? notificationService = null)
+        IApprovalNotificationService? notificationService = null,
+        PushTokenManager? pushTokenManager = null)
     {
         _apiServices = apiServices;
         _sessionService = sessionService;
         _notificationService = notificationService;
+        _pushTokenManager = pushTokenManager;
     }
 
     public string PasswordEyeIcon => IsPasswordHidden ? "ic_eye.png" : "ic_eye_off.png";
@@ -123,6 +126,23 @@ public partial class LoginViewModel : ObservableObject
 
             // Save full user profile (UserId, UserName, Designation, Dept, DepartmentName)
             _sessionService.SetUser(result);
+
+            // Register FCM device token for logged-in user in background
+            string? loggedInUserId = result.UserId?.Trim();
+            if (_pushTokenManager is not null && !string.IsNullOrWhiteSpace(loggedInUserId))
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await _pushTokenManager.RegisterForUserAsync(loggedInUserId);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[LoginViewModel.RegisterPushToken] {ex}");
+                    }
+                });
+            }
 
             ApprovalNotificationState.ClearKnownDocNos();
             _notificationService?.StartBackgroundSync();

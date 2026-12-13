@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "362247701744",
+    "project_id": "notificationpro-58086",
+    "storage_bucket": "notificationpro-58086.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:362247701744:android:260fbc802014028aca2e35",
+        "android_client_info": {
+          "package_name": "com.companyname.orientanalyticapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDoC5Huw-bsERnOh6MxqTXWoQxyaXRq6oI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

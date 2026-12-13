@@ -7,6 +7,10 @@ using AndroidX.Core.App;
 using AndroidX.Core.Content;
 using OrientAnalyticApp.Platforms.Android;
 using OrientAnalyticApp.Services;
+#if ANDROID
+using Plugin.Firebase;
+using Plugin.Firebase.Core.Platforms.Android;
+#endif
 
 namespace OrientAnalyticApp
 {
@@ -16,6 +20,10 @@ namespace OrientAnalyticApp
         protected override void OnCreate(Bundle? savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
+
+#if ANDROID
+            CrossFirebase.Initialize(this, () => Platform.CurrentActivity);
+#endif
 
             RequestNotificationPermissionIfNeeded();
             HandleNotificationIntent(Intent);

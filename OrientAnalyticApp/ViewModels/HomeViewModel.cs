@@ -14,6 +14,7 @@ public partial class HomeViewModel : ObservableObject
     private IDispatcherTimer? _clockTimer;
     private readonly IApprovalNotificationService? _notificationService;
     private readonly IThemeService _themeService;
+    private readonly PushTokenManager? _pushTokenManager;
 
     private readonly Dictionary<string, ApprovalCountItem> _liveModuleCounts =
         new(StringComparer.OrdinalIgnoreCase);
@@ -112,12 +113,14 @@ public partial class HomeViewModel : ObservableObject
         ISessionService sessionService,
         ApiServices apiServices,
         IThemeService themeService,
-        IApprovalNotificationService? notificationService = null)
+        IApprovalNotificationService? notificationService = null,
+        PushTokenManager? pushTokenManager = null)
     {
         _sessionService = sessionService;
         _apiServices = apiServices;
         _themeService = themeService;
         _notificationService = notificationService;
+        _pushTokenManager = pushTokenManager;
 
         SelectedThemeKey = _themeService.CurrentThemeKey;
         LoadUserProfile();
@@ -247,6 +250,7 @@ public partial class HomeViewModel : ObservableObject
             }
 
             ApplyChartModule(SelectedChartModule);
+            await LoadRecentActivitiesAsync(empId, cts.Token);
             LastRefreshStamp = $"Updated at {DateTime.Now:hh:mm:ss tt}";
             ChartRefreshStamp++;
         }
@@ -340,6 +344,119 @@ public partial class HomeViewModel : ObservableObject
         RecentActivities.Insert(0, item);
     }
 
+    public async Task LoadRecentActivitiesAsync(string? empId = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string cleanEmpId = !string.IsNullOrWhiteSpace(empId)
+                ? empId.Trim()
+                : (!string.IsNullOrWhiteSpace(_sessionService.UserId)
+                    ? _sessionService.UserId.Trim()
+                    : UserId?.Trim() ?? string.Empty);
+
+            if (string.IsNullOrWhiteSpace(cleanEmpId))
+                return;
+
+            List<RecentActivityItem> items = await _apiServices
+                .GetEmployeeRecentActivityAsync(cleanEmpId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
+            List<RecentActivityItem> top20 = await Task.Run(() =>
+                items
+                    .Where(x => x is not null)
+                    .OrderByDescending(x => x.ActionDateTime)
+                    .Take(20)
+                    .ToList(),
+                cancellationToken).ConfigureAwait(false);
+
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return;
+
+                RecentActivities.Clear();
+                foreach (var activity in top20)
+                {
+                    RecentActivities.Add(activity);
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer refresh
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HomeViewModel.LoadRecentActivitiesAsync] {ex}");
+        }
+    }
+
+    private static DateTime ResolveActivityDate(ApprovalWorkFlowItem item)
+    {
+        if (item.DocDate.HasValue && item.DocDate.Value.Year > 1900)
+            return item.DocDate.Value;
+
+        if (item.SubmissionDate.HasValue && item.SubmissionDate.Value.Year > 1900)
+            return item.SubmissionDate.Value;
+
+        if (!string.IsNullOrWhiteSpace(item.RequestDateTime) &&
+            !item.RequestDateTime.Equals("N/A", StringComparison.OrdinalIgnoreCase) &&
+            DateTime.TryParse(item.RequestDateTime.Trim(), out var parsed))
+        {
+            return parsed;
+        }
+
+        return DateTime.Now;
+    }
+
+    private static string NormalizeDoctypeForRoute(string? doctype)
+    {
+        string code = doctype?.Trim().ToUpperInvariant() ?? string.Empty;
+        return code switch
+        {
+            "TRAVEL REQUEST" or "TRAVELREQUEST" or "TRAVEL" => "Travel",
+            "PR" => "PR",
+            "PO" => "PO",
+            "ROP" => "ROP",
+            _ => doctype?.Trim() ?? string.Empty
+        };
+    }
+
+    [RelayCommand]
+    private async Task OpenRecentActivityAsync(RecentActivityItem? item)
+    {
+        if (item is null || IsNavigating)
+            return;
+
+        string routeDoctype = NormalizeDoctypeForRoute(item.Doctype);
+        string targetDocNo = item.DocNo?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(routeDoctype))
+            return;
+
+        try
+        {
+            IsNavigating = true;
+            await Task.Yield();
+
+            string route = string.IsNullOrWhiteSpace(targetDocNo) || targetDocNo.Equals("N/A", StringComparison.OrdinalIgnoreCase)
+                ? $"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(routeDoctype)}"
+                : $"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(routeDoctype)}&docno={Uri.EscapeDataString(targetDocNo)}";
+
+            await Shell.Current.GoToAsync(route);
+        }
+        finally
+        {
+            IsNavigating = false;
+        }
+    }
+
     [RelayCommand]
     private async Task OpenModuleAsync(string? moduleKey)
     {
@@ -379,8 +496,25 @@ public partial class HomeViewModel : ObservableObject
         if (!confirm)
             return;
 
+        string? currentUserId = !string.IsNullOrWhiteSpace(_sessionService.UserId)
+            ? _sessionService.UserId.Trim()
+            : UserId?.Trim();
+
         StopClock();
         _notificationService?.StopBackgroundSync();
+
+        if (_pushTokenManager is not null)
+        {
+            try
+            {
+                await _pushTokenManager.UnregisterCurrentDeviceAsync(currentUserId);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[HomeViewModel.LogoutAsync.UnregisterPushToken] {ex}");
+            }
+        }
+
         _sessionService.Clear();
         await Shell.Current.GoToAsync("//LoginPage");
     }

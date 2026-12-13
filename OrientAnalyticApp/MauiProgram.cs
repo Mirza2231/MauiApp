@@ -36,6 +36,7 @@ public static class MauiProgram
         builder.Services.AddTransient<IRopReportService, RopReportService>();
         builder.Services.AddSingleton<NetworkStatusService>();
         builder.Services.AddSingleton<ITravelReportService, TravelReportService>();
+        builder.Services.AddSingleton<PushTokenManager>();
         builder.Services.AddSingleton<AppShell>();
 
         // ViewModels & Views

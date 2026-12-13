@@ -413,132 +413,149 @@
                 </Grid>
             </VerticalStackLayout>
 
-            <!-- ========== ROW 3: RECENT ACTIVITY (fills remaining space) ========== -->
-            <Grid Grid.Row="3" RowDefinitions="Auto, *" Padding="14,14,14,12" RowSpacing="9">
-                <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8" Margin="2,0">
-                    <BoxView Grid.Column="0" WidthRequest="4" HeightRequest="16" CornerRadius="2"
-                             Color="{DynamicResource Primary}" VerticalOptions="Center" />
-                    <Label Grid.Column="1" Text="Recent Activity" Style="{StaticResource SectionTitle}" />
-                    <Border Grid.Column="2"
-                            Padding="10,3"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 10"
-                            BackgroundColor="{DynamicResource Primary}"
-                            VerticalOptions="Center">
-                        <Border.Shadow>
-                            <Shadow Brush="{DynamicResource Primary}" Opacity="0.30" Radius="6" Offset="0,2" />
-                        </Border.Shadow>
-                        <Label Text="Last 4 days"
-                               FontSize="10"
-                               FontAttributes="Bold"
-                               TextColor="{DynamicResource TextOnPrimary}" />
-                    </Border>
+                    <!-- ========== ROW 3: RECENT ACTIVITY (fills remaining space) ========== -->
+                    <Grid Grid.Row="3"
+      RowDefinitions="Auto, 245"
+      Padding="14,14,14,12"
+      RowSpacing="9">
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8" Margin="2,0">
+                            <BoxView Grid.Column="0" WidthRequest="4" HeightRequest="16" CornerRadius="2"
+                 Color="{DynamicResource Primary}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Recent Activity" Style="{StaticResource SectionTitle}" />
+                            <Border Grid.Column="2"
+                Padding="10,3"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 10"
+                BackgroundColor="{DynamicResource Primary}"
+                VerticalOptions="Center">
+                                <Label Text="Last 4 days"
+                   FontSize="10"
+                   FontAttributes="Bold"
+                   TextColor="{DynamicResource TextOnPrimary}" />
+                            </Border>
+                        </Grid>
+
+                        <Border Grid.Row="1"
+            Padding="0"
+            BackgroundColor="{DynamicResource CardBackground}"
+            Stroke="{DynamicResource BorderSubtle}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 20">
+                            <CollectionView ItemsSource="{Binding RecentActivities}"
+                        SelectionMode="None"
+                        ItemsUpdatingScrollMode="KeepScrollOffset"
+                        RemainingItemsThreshold="-1"
+                        VerticalScrollBarVisibility="Never">
+                                <CollectionView.ItemsLayout>
+                                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="0" />
+                                </CollectionView.ItemsLayout>
+
+                                <CollectionView.EmptyView>
+                                    <Label Text="No recent activity"
+                       FontSize="12"
+                       TextColor="{DynamicResource TextSecondary}"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center" />
+                                </CollectionView.EmptyView>
+
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:RecentActivityItem">
+                                        <Grid RowDefinitions="Auto, 1" Padding="0">
+                                            <Grid Grid.Row="0"
+                              ColumnDefinitions="Auto, *, Auto, Auto"
+                              ColumnSpacing="9"
+                              Padding="14,9,12,9"
+                              VerticalOptions="Center">
+                                                <Grid.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, Path=OpenRecentActivityCommand}"
+                                                      CommandParameter="{Binding .}" />
+                                                </Grid.GestureRecognizers>
+
+                                                <BoxView Grid.ColumnSpan="4"
+                                     WidthRequest="3"
+                                     HorizontalOptions="Start"
+                                     VerticalOptions="Fill"
+                                     Margin="-14,10,0,10"
+                                     CornerRadius="1.5"
+                                     Color="{Binding BadgeTextColor}"
+                                     InputTransparent="True" />
+
+                                                <Border Grid.Column="0"
+                                    WidthRequest="34"
+                                    HeightRequest="34"
+                                    StrokeThickness="1"
+                                    Stroke="{DynamicResource BorderSubtle}"
+                                    StrokeShape="RoundRectangle 11"
+                                    BackgroundColor="{DynamicResource TileBackground}"
+                                    VerticalOptions="Center"
+                                    InputTransparent="True">
+                                                    <Label Text="{Binding StatusIcon}"
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       TextColor="{Binding BadgeTextColor}"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center" />
+                                                </Border>
+
+                                                <VerticalStackLayout Grid.Column="1"
+                                                 Spacing="2"
+                                                 VerticalOptions="Center"
+                                                 InputTransparent="True">
+                                                    <Label Text="{Binding SummaryLine}"
+                                       FontSize="12"
+                                       FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextPrimary}"
+                                       LineBreakMode="TailTruncation" />
+                                                    <Label Text="{Binding FormattedDateTime}"
+                                       FontSize="10"
+                                       TextColor="{DynamicResource TextSecondary}"
+                                       LineBreakMode="TailTruncation" />
+                                                </VerticalStackLayout>
+
+                                                <Border Grid.Column="2"
+                                    Padding="8,4"
+                                    StrokeThickness="1"
+                                    Stroke="{Binding BadgeTextColor}"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="Transparent"
+                                    VerticalOptions="Center"
+                                    InputTransparent="True">
+                                                    <Label Text="{Binding ActionStatus}"
+                                       FontSize="10"
+                                       FontAttributes="Bold"
+                                       TextColor="{Binding BadgeTextColor}" />
+                                                </Border>
+
+                                                <Border Grid.Column="3"
+                                    Padding="10,5"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="{DynamicResource Primary}"
+                                    VerticalOptions="Center">
+                                                    <Border.GestureRecognizers>
+                                                        <TapGestureRecognizer Tapped="OnRecentActivityDetailTapped" />
+                                                    </Border.GestureRecognizers>
+                                                    <Label Text="Detail"
+                                       FontSize="10"
+                                       FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextOnPrimary}"
+                                       InputTransparent="True" />
+                                                </Border>
+                                            </Grid>
+
+                                            <BoxView Grid.Row="1"
+                                 HeightRequest="1"
+                                 Color="{DynamicResource BorderSubtle}"
+                                 Opacity="0.6"
+                                 Margin="60,0,12,0"
+                                 InputTransparent="True" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+                        </Border>
+                    </Grid>
                 </Grid>
-
-                <Border Grid.Row="1"
-                        Padding="0"
-                        BackgroundColor="{DynamicResource CardBackground}"
-                        Stroke="{DynamicResource BorderSubtle}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 20">
-                    <Border.Shadow>
-                        <Shadow Brush="#0F172A" Opacity="0.09" Radius="14" Offset="0,4" />
-                    </Border.Shadow>
-
-                    <CollectionView ItemsSource="{Binding RecentActivities}"
-                                    SelectionMode="None"
-                                    VerticalScrollBarVisibility="Never">
-                        <CollectionView.ItemsLayout>
-                            <LinearItemsLayout Orientation="Vertical" />
-                        </CollectionView.ItemsLayout>
-
-                        <CollectionView.EmptyView>
-                            <Label Text="No recent activity"
-                                   FontSize="12"
-                                   TextColor="{DynamicResource TextSecondary}"
-                                   HorizontalOptions="Center"
-                                   VerticalOptions="Center" />
-                        </CollectionView.EmptyView>
-
-                        <CollectionView.ItemTemplate>
-                            <DataTemplate x:DataType="models:RecentActivityItem">
-                                <Grid RowDefinitions="Auto, 1" Padding="0">
-                                    <!-- Row Content -->
-                                    <Grid Grid.Row="0"
-                                          ColumnDefinitions="Auto, *, Auto"
-                                          ColumnSpacing="11"
-                                          Padding="14,9,12,9"
-                                          VerticalOptions="Center">
-
-                                        <!-- Left status accent bar -->
-                                        <BoxView Grid.ColumnSpan="3"
-                                                 WidthRequest="3"
-                                                 HorizontalOptions="Start"
-                                                 VerticalOptions="Fill"
-                                                 Margin="-14,10,0,10"
-                                                 CornerRadius="1.5"
-                                                 Color="{Binding BadgeTextColor}" />
-
-                                        <!-- Left Status Badge with Clean Symbol/Icon -->
-                                        <Border Grid.Column="0"
-                                                WidthRequest="34"
-                                                HeightRequest="34"
-                                                StrokeThickness="1"
-                                                Stroke="{DynamicResource BorderSubtle}"
-                                                StrokeShape="RoundRectangle 11"
-                                                BackgroundColor="{DynamicResource TileBackground}"
-                                                VerticalOptions="Center">
-                                            <Label Text="✓"
-                                                   FontSize="13"
-                                                   FontAttributes="Bold"
-                                                   TextColor="{Binding BadgeTextColor}"
-                                                   HorizontalOptions="Center"
-                                                   VerticalOptions="Center" />
-                                        </Border>
-
-                                        <!-- Request Summary & DateTime -->
-                                        <VerticalStackLayout Grid.Column="1"
-                                                             Spacing="2"
-                                                             VerticalOptions="Center">
-                                            <Label Text="{Binding SummaryLine}"
-                                                   FontSize="12"
-                                                   FontAttributes="Bold"
-                                                   TextColor="{DynamicResource TextPrimary}"
-                                                   LineBreakMode="TailTruncation" />
-                                            <Label Text="{Binding FormattedDateTime}"
-                                                   FontSize="10"
-                                                   TextColor="{DynamicResource TextSecondary}"
-                                                   LineBreakMode="TailTruncation" />
-                                        </VerticalStackLayout>
-
-                                        <!-- Right Status Chip -->
-                                        <Border Grid.Column="2"
-                                                Padding="9,4"
-                                                StrokeThickness="1"
-                                                Stroke="{Binding BadgeTextColor}"
-                                                StrokeShape="RoundRectangle 10"
-                                                BackgroundColor="Transparent"
-                                                VerticalOptions="Center">
-                                            <Label Text="{Binding ActionStatus}"
-                                                   FontSize="10"
-                                                   FontAttributes="Bold"
-                                                   TextColor="{Binding BadgeTextColor}" />
-                                        </Border>
-                                    </Grid>
-
-                                    <!-- Subtle Divider -->
-                                    <BoxView Grid.Row="1"
-                                             HeightRequest="1"
-                                             Color="{DynamicResource BorderSubtle}"
-                                             Opacity="0.6"
-                                             Margin="60,0,12,0" />
-                                </Grid>
-                            </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
-                </Border>
-            </Grid>
-        </Grid>
 
         <!-- ===================== THEME PICKER (bottom sheet) ===================== -->
         <Grid IsVisible="{Binding IsThemePickerOpen}"
@@ -680,7 +697,186 @@
                 </VerticalStackLayout>
             </Border>
         </Grid>
-    </Grid>
+
+                <!-- ===================== RECENT ACTIVITY PREVIEW MODAL ===================== -->
+                <!-- ===================== RECENT ACTIVITY PREVIEW MODAL ===================== -->
+                <Grid x:Name="RecentPreviewOverlay"
+      IsVisible="False"
+      BackgroundColor="#CC000000"
+      Padding="12,20"
+      InputTransparent="False"
+      ZIndex="25">
+                    <Border VerticalOptions="Center"
+            HorizontalOptions="Fill"
+            MaximumWidthRequest="520"
+            MaximumHeightRequest="650"
+            BackgroundColor="#FFFFFF"
+            StrokeThickness="0"
+            StrokeShape="RoundRectangle 22"
+            Padding="0">
+                        <Border.Shadow>
+                            <Shadow Brush="#000000" Opacity="0.35" Radius="30" Offset="0,10" />
+                        </Border.Shadow>
+
+                        <Grid RowDefinitions="Auto, Auto, *, Auto">
+
+                            <!-- ROW 0: HEADER (Fixed) -->
+                            <Grid Grid.Row="0"
+                  Padding="16,14"
+                  ColumnDefinitions="Auto, *, Auto"
+                  ColumnSpacing="12">
+                                <Grid.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="{DynamicResource HeaderGradientStart}" Offset="0.0" />
+                                        <GradientStop Color="{DynamicResource HeaderGradientEnd}" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Grid.Background>
+
+                                <Border Grid.Column="0"
+                        WidthRequest="38" HeightRequest="38"
+                        StrokeThickness="1"
+                        Stroke="#40FFFFFF"
+                        StrokeShape="RoundRectangle 11"
+                        BackgroundColor="#26FFFFFF"
+                        VerticalOptions="Center">
+                                    <Grid WidthRequest="15" HeightRequest="19"
+                          HorizontalOptions="Center" VerticalOptions="Center">
+                                        <Border StrokeThickness="1.8" Stroke="White"
+                                StrokeShape="RoundRectangle 3"
+                                BackgroundColor="Transparent" />
+                                        <VerticalStackLayout Spacing="2.5" HorizontalOptions="Center" VerticalOptions="Center">
+                                            <Border WidthRequest="8" HeightRequest="1.6" StrokeThickness="0" StrokeShape="RoundRectangle 1" BackgroundColor="White" />
+                                            <Border WidthRequest="8" HeightRequest="1.6" StrokeThickness="0" StrokeShape="RoundRectangle 1" BackgroundColor="White" />
+                                            <Border WidthRequest="5" HeightRequest="1.6" StrokeThickness="0" StrokeShape="RoundRectangle 1" BackgroundColor="White" HorizontalOptions="Start" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="ORIENT ENERGY SYSTEMS"
+                           FontSize="12"
+                           FontAttributes="Bold"
+                           CharacterSpacing="1"
+                           TextColor="{DynamicResource TextOnPrimary}"
+                           LineBreakMode="TailTruncation" />
+                                    <Label x:Name="RecentPreviewTitleLabel"
+                           Text="Document Preview"
+                           FontSize="10.5"
+                           TextColor="{DynamicResource HeaderSubtitleText}"
+                           LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+
+                                <Border Grid.Column="2"
+                        WidthRequest="34" HeightRequest="34"
+                        StrokeThickness="1"
+                        Stroke="#4DFFFFFF"
+                        StrokeShape="RoundRectangle 17"
+                        BackgroundColor="#26FFFFFF"
+                        VerticalOptions="Center">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnCloseRecentPreviewTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="✕"
+                           FontSize="14"
+                           FontAttributes="Bold"
+                           TextColor="{DynamicResource TextOnPrimary}"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center" />
+                                </Border>
+                            </Grid>
+
+                            <!-- ROW 1: ZOOM TOOLBAR (Fixed) -->
+                            <Grid Grid.Row="1"
+                  Padding="14,8"
+                  BackgroundColor="#F3F4F6"
+                  ColumnDefinitions="*, Auto">
+                                <Label Grid.Column="0"
+                       Text="Document Preview"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       TextColor="#374151"
+                       VerticalOptions="Center" />
+
+                                <Border Grid.Column="1"
+                        Padding="3"
+                        StrokeThickness="1"
+                        Stroke="#E5E7EB"
+                        StrokeShape="RoundRectangle 12"
+                        BackgroundColor="#FFFFFF">
+                                    <HorizontalStackLayout Spacing="2">
+                                        <Button Text="−"
+                                WidthRequest="36"
+                                HeightRequest="30"
+                                Padding="0"
+                                FontSize="16"
+                                FontAttributes="Bold"
+                                CornerRadius="9"
+                                BackgroundColor="Transparent"
+                                TextColor="#374151"
+                                Clicked="OnRecentZoomOutClicked" />
+                                        <Button Text="100%"
+                                HeightRequest="30"
+                                Padding="10,0"
+                                FontSize="11"
+                                FontAttributes="Bold"
+                                CornerRadius="9"
+                                BackgroundColor="#F3F4F6"
+                                TextColor="#111827"
+                                Clicked="OnRecentZoomResetClicked" />
+                                        <Button Text="+"
+                                WidthRequest="36"
+                                HeightRequest="30"
+                                Padding="0"
+                                FontSize="16"
+                                FontAttributes="Bold"
+                                CornerRadius="9"
+                                BackgroundColor="Transparent"
+                                TextColor="#374151"
+                                Clicked="OnRecentZoomInClicked" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
+
+                            <!-- ROW 2: MULTI-PAGE SCROLLABLE DOCUMENT AREA -->
+                            <Grid Grid.Row="2"
+                  BackgroundColor="#F3F4F6"
+                  Padding="10,0,10,10"
+                  RowDefinitions="*">
+                                <Border Grid.Row="0"
+                        StrokeThickness="1"
+                        Stroke="#E5E7EB"
+                        StrokeShape="RoundRectangle 12"
+                        BackgroundColor="White"
+                        Padding="0"
+                        HorizontalOptions="Fill"
+                        VerticalOptions="Fill">
+                                    <WebView x:Name="RecentPreviewWebView"
+                             MinimumHeightRequest="0"
+                             BackgroundColor="White"
+                             HorizontalOptions="Fill"
+                             VerticalOptions="Fill" />
+                                </Border>
+                            </Grid>
+
+                            <!-- ROW 3: ALWAYS-VISIBLE CLOSE FOOTER -->
+                            <Border Grid.Row="3"
+                    BackgroundColor="{DynamicResource TileBackground}"
+                    StrokeThickness="0"
+                    Padding="14,10,14,12">
+                                <Button Text="CLOSE PREVIEW"
+                        Clicked="OnCloseRecentPreviewClicked"
+                        BackgroundColor="{DynamicResource Primary}"
+                        TextColor="{DynamicResource TextOnPrimary}"
+                        FontAttributes="Bold"
+                        FontSize="11.5"
+                        HeightRequest="42"
+                        CornerRadius="12" />
+                            </Border>
+
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
 
     </ScrollView>
     </RefreshView>

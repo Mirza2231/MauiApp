@@ -158,6 +158,8 @@ public partial class ApprovalListViewModel : ObservableObject
         IsNonPendingTab = false;
         SelectedStatusFilter = "All";
         UpdateLabelsForTab();
+        OnPropertyChanged(nameof(CanShowApproveButton));
+        OnPropertyChanged(nameof(CanShowRejectButton));
         EmptyMessage = "No data found";
 
         bool hasTargetDoc = !string.IsNullOrWhiteSpace(_pendingTargetDocNo);
@@ -721,5 +723,27 @@ public partial class ApprovalListViewModel : ObservableObject
                 await Shell.Current.DisplayAlert("Error", "Unable to open the link right now. Please try again.", "OK");
             }
         }
+    }
+
+    private bool IsRopContext
+    {
+        get
+        {
+            string vmDoctype = Doctype?.Trim().ToUpperInvariant() ?? string.Empty;
+            string itemDoctype = SelectedItem?.Doctype?.Trim().ToUpperInvariant() ?? string.Empty;
+            return vmDoctype is "ROP" or "RELEASEOFPAYMENT" || itemDoctype is "ROP" or "RELEASEOFPAYMENT";
+        }
+    }
+
+    public bool CanShowApproveButton =>
+        !IsRopContext || (SelectedItem?.Sequence.HasValue == true && SelectedItem.Sequence.Value != 1);
+
+    public bool CanShowRejectButton =>
+        !IsRopContext || SelectedItem?.Sequence == 1;
+
+    partial void OnSelectedItemChanged(ApprovalWorkFlowItem? value)
+    {
+        OnPropertyChanged(nameof(CanShowApproveButton));
+        OnPropertyChanged(nameof(CanShowRejectButton));
     }
 }

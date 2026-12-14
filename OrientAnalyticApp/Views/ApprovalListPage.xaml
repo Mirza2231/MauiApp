@@ -396,31 +396,51 @@
 
                                     <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
                                         <Button Grid.Column="0"
-                                                Text="✕  REJECT"
-                                                Command="{Binding RejectCommand}"
-                                                BackgroundColor="#FEF2F2"
-                                                TextColor="#B91C1C"
-                                                BorderColor="#FCA5A5"
-                                                BorderWidth="1.2"
-                                                FontAttributes="Bold"
-                                                FontSize="12.5"
-                                                CharacterSpacing="0.6"
-                                                HeightRequest="48"
-                                                CornerRadius="14" />
+                   Grid.ColumnSpan="1"
+                   Text="✕  REJECT"
+                   Command="{Binding RejectCommand}"
+                   IsVisible="{Binding CanShowRejectButton}"
+                   BackgroundColor="#FEF2F2"
+                   TextColor="#B91C1C"
+                   BorderColor="#FCA5A5"
+                   BorderWidth="1.2"
+                   FontAttributes="Bold"
+                   FontSize="12.5"
+                   CharacterSpacing="0.6"
+                   HeightRequest="48"
+                   CornerRadius="14">
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button"
+                                Binding="{Binding CanShowApproveButton}"
+                                Value="False">
+                                                    <Setter Property="Grid.ColumnSpan" Value="2" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
+                                        </Button>
 
                                         <Button Grid.Column="1"
-                                                Text="✓  APPROVE"
-                                                Command="{Binding ApproveCommand}"
-                                                BackgroundColor="#15803D"
-                                                TextColor="White"
-                                                FontAttributes="Bold"
-                                                FontSize="12.5"
-                                                CharacterSpacing="0.6"
-                                                HeightRequest="48"
-                                                CornerRadius="14">
+                   Grid.ColumnSpan="1"
+                   Text="✓  APPROVE"
+                   Command="{Binding ApproveCommand}"
+                   IsVisible="{Binding CanShowApproveButton}"
+                   BackgroundColor="#15803D"
+                   TextColor="White"
+                   FontAttributes="Bold"
+                   FontSize="12.5"
+                   CharacterSpacing="0.6"
+                   HeightRequest="48"
+                   CornerRadius="14">
                                             <Button.Shadow>
                                                 <Shadow Brush="#15803D" Opacity="0.35" Radius="10" Offset="0,4" />
                                             </Button.Shadow>
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button"
+                                Binding="{Binding CanShowRejectButton}"
+                                Value="False">
+                                                    <Setter Property="Grid.Column" Value="0" />
+                                                    <Setter Property="Grid.ColumnSpan" Value="2" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
                                         </Button>
                                     </Grid>
 
@@ -806,7 +826,7 @@
                                                        FontSize="14.5"
                                                        FontAttributes="Bold"
                                                        TextColor="{DynamicResource TextPrimary}"
-                                                       MaxLines="2"
+                                                       MaxLines="1"
                                                        LineBreakMode="TailTruncation" />
 
                                                 <Label Text="{Binding RequesterDeptLine}"

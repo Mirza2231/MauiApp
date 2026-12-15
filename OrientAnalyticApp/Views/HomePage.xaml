@@ -838,6 +838,7 @@
                             </Grid>
 
                             <!-- ROW 2: MULTI-PAGE SCROLLABLE DOCUMENT AREA -->
+                            <!-- ROW 2: MULTI-PAGE SCROLLABLE DOCUMENT AREA -->
                             <Grid Grid.Row="2"
                   BackgroundColor="#F3F4F6"
                   Padding="10,0,10,10"
@@ -856,6 +857,31 @@
                              HorizontalOptions="Fill"
                              VerticalOptions="Fill" />
                                 </Border>
+
+                                <Grid Grid.Row="0"
+                                      x:Name="RecentReportLoaderOverlay"
+                                      IsVisible="False"
+                                      BackgroundColor="#FFFFFF"
+                                      RowDefinitions="Auto,Auto"
+                                      RowSpacing="10"
+                                      HorizontalOptions="Fill"
+                                      VerticalOptions="Fill">
+                                    <ActivityIndicator Grid.Row="0"
+                                                       x:Name="RecentReportLoader"
+                                                       IsRunning="False"
+                                                       Color="{DynamicResource Primary}"
+                                                       HeightRequest="40"
+                                                       WidthRequest="40"
+                                                       HorizontalOptions="Center"
+                                                       VerticalOptions="End" />
+                                    <Label Grid.Row="1"
+                                           x:Name="RecentReportLoaderLabel"
+                                           Text="Loading report..."
+                                           FontSize="12.5"
+                                           TextColor="#4B5563"
+                                           HorizontalOptions="Center"
+                                           VerticalOptions="Start" />
+                                </Grid>
                             </Grid>
 
                             <!-- ROW 3: ALWAYS-VISIBLE CLOSE FOOTER -->

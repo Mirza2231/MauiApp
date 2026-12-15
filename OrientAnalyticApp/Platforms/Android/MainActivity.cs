@@ -49,13 +49,43 @@ namespace OrientAnalyticApp
             if (intent is null)
                 return;
 
-            string? doctype = intent.GetStringExtra(ApprovalCheckWorker.ExtraDoctype)?.Trim();
-            string? docNo = intent.GetStringExtra(ApprovalCheckWorker.ExtraDocNo)?.Trim();
+            string? doctype = intent.GetStringExtra(ApprovalCheckWorker.ExtraDoctype)?.Trim()
+                ?? intent.Extras?.GetString("doctype")?.Trim()
+                ?? intent.Extras?.GetString("Doctype")?.Trim()
+                ?? intent.Extras?.GetString("docType")?.Trim()
+                ?? intent.Extras?.GetString("doc_type")?.Trim();
+
+            string? docNo = intent.GetStringExtra(ApprovalCheckWorker.ExtraDocNo)?.Trim()
+                ?? intent.Extras?.GetString("documentNo")?.Trim()
+                ?? intent.Extras?.GetString("DocumentNo")?.Trim()
+                ?? intent.Extras?.GetString("docno")?.Trim()
+                ?? intent.Extras?.GetString("DocNo")?.Trim()
+                ?? intent.Extras?.GetString("docNo")?.Trim()
+                ?? intent.Extras?.GetString("doc_no")?.Trim();
+
+            // Fallback: FCM notification title/body extras agar custom data keys na aayin
+            string title = intent.Extras?.GetString("gcm.notification.title")
+                ?? intent.Extras?.GetString("google.c.a.c_l")
+                ?? string.Empty;
+            string body = intent.Extras?.GetString("gcm.notification.body")
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(doctype) && !string.IsNullOrWhiteSpace(title))
+            {
+                doctype = ExtractDoctypeFromText(title);
+            }
+
+            if (string.IsNullOrWhiteSpace(docNo) && !string.IsNullOrWhiteSpace(body))
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(body, @"#([A-Za-z0-9\-_]+)");
+                if (match.Success)
+                    docNo = match.Groups[1].Value;
+            }
 
             if (string.IsNullOrWhiteSpace(doctype) && string.IsNullOrWhiteSpace(docNo))
                 return;
 
-            ApprovalNotificationState.PendingNavigationDoctype = doctype;
+            ApprovalNotificationState.PendingNavigationDoctype = doctype?.ToUpperInvariant();
             ApprovalNotificationState.PendingNavigationDocNo = docNo;
 
             MainThread.BeginInvokeOnMainThread(async () =>
@@ -78,6 +108,17 @@ namespace OrientAnalyticApp
                     await Shell.Current.GoToAsync(route);
                 }
             });
+        }
+
+        private static string? ExtractDoctypeFromText(string text)
+        {
+            if (text.Contains("Travel", StringComparison.OrdinalIgnoreCase)) return "TRAVEL";
+            if (text.Contains("Purchase Order", StringComparison.OrdinalIgnoreCase) || text.Contains("PO", StringComparison.OrdinalIgnoreCase)) return "PO";
+            if (text.Contains("Purchase Requisition", StringComparison.OrdinalIgnoreCase) || text.Contains("PR", StringComparison.OrdinalIgnoreCase)) return "PR";
+            if (text.Contains("ROP", StringComparison.OrdinalIgnoreCase) || text.Contains("Payment", StringComparison.OrdinalIgnoreCase)) return "ROP";
+            if (text.Contains("Gate Pass", StringComparison.OrdinalIgnoreCase) || text.Contains("Gatepass", StringComparison.OrdinalIgnoreCase)) return "GATEPASS";
+            if (text.Contains("Leave", StringComparison.OrdinalIgnoreCase)) return "LEAVEREQUEST";
+            return null;
         }
     }
 }

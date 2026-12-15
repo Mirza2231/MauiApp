@@ -132,12 +132,26 @@ public partial class HomePage : ContentPage
         _viewModel.StartClock();
         RefreshDonutChart(animate: true);
 
+        if (!string.IsNullOrWhiteSpace(ApprovalNotificationState.PendingDetailDoctype) ||
+            !string.IsNullOrWhiteSpace(ApprovalNotificationState.PendingDetailDocNo))
+        {
+            await OpenPendingFirebaseDetailAsync();
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(ApprovalNotificationState.PendingNavigationDoctype))
         {
             string doctype = ApprovalNotificationState.PendingNavigationDoctype;
-            ApprovalNotificationState.PendingNavigationDoctype = null;
+            string? docNo = ApprovalNotificationState.PendingNavigationDocNo;
 
-            await Shell.Current.GoToAsync($"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(doctype)}");
+            ApprovalNotificationState.PendingNavigationDoctype = null;
+            ApprovalNotificationState.PendingNavigationDocNo = null;
+
+            string route = string.IsNullOrWhiteSpace(docNo)
+                ? $"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(doctype)}"
+                : $"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(doctype)}&docno={Uri.EscapeDataString(docNo)}";
+
+            await Shell.Current.GoToAsync(route);
             return;
         }
 
@@ -151,6 +165,68 @@ public partial class HomePage : ContentPage
         _viewModel.StopClock();
         CloseRecentPreview();
     }
+
+    //private async void OnRecentActivityDetailTapped(object? sender, TappedEventArgs e)
+    //{
+    //    RecentActivityItem? item = e.Parameter as RecentActivityItem;
+    //    if (item is null && sender is BindableObject bindable)
+    //        item = bindable.BindingContext as RecentActivityItem;
+
+    //    if (item is null)
+    //        return;
+
+    //    _recentReportCts?.Cancel();
+    //    _recentReportCts?.Dispose();
+    //    var cts = new CancellationTokenSource();
+    //    _recentReportCts = cts;
+
+    //    string targetDocNo = item.DocNo?.Trim() ?? string.Empty;
+
+    //    _recentPreviewZoom = 1.0;
+    //    RecentPreviewWebView.Scale = 1.0;
+    //    RecentPreviewTitleLabel.Text = $"{item.Doctype.ToUpperInvariant()} • {targetDocNo} ({item.ActionStatus})";
+    //    RecentPreviewOverlay.IsVisible = true;
+
+    //    RecentPreviewWebView.Source = new HtmlWebViewSource
+    //    {
+    //        Html = $"<html><body style='font-family:sans-serif;padding:24px;color:#555;'>Loading report for <b>{WebUtility.HtmlEncode(targetDocNo)}</b>...</body></html>"
+    //    };
+
+    //    ConfigureRecentPreviewWebViewZoom();
+
+    //    try
+    //    {
+    //        string html = await Task.Run(
+    //            () => BuildRecentActivityReportHtmlAsync(item, cts.Token),
+    //            cts.Token).ConfigureAwait(true);
+
+    //        if (cts.IsCancellationRequested || !RecentPreviewOverlay.IsVisible)
+    //            return;
+
+    //        RecentPreviewWebView.Source = new HtmlWebViewSource
+    //        {
+    //            Html = html,
+    //            BaseUrl = "https://app.local/"
+    //        };
+
+    //        ConfigureRecentPreviewWebViewZoom();
+    //    }
+    //    catch (OperationCanceledException)
+    //    {
+    //        // Superseded by newer tap or close
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        System.Diagnostics.Debug.WriteLine($"[HomePage.OnRecentActivityDetailTapped] {ex}");
+    //        if (!RecentPreviewOverlay.IsVisible)
+    //            return;
+
+    //        RecentPreviewWebView.Source = new HtmlWebViewSource
+    //        {
+    //            Html = $"<html><body style='font-family:sans-serif;padding:24px;color:#B91C1C;'>Unable to load report for <b>{WebUtility.HtmlEncode(targetDocNo)}</b>.</body></html>"
+    //        };
+    //    }
+    //}
 
     private async void OnRecentActivityDetailTapped(object? sender, TappedEventArgs e)
     {
@@ -170,24 +246,20 @@ public partial class HomePage : ContentPage
 
         _recentPreviewZoom = 1.0;
         RecentPreviewWebView.Scale = 1.0;
+        RecentPreviewWebView.Source = null;
         RecentPreviewTitleLabel.Text = $"{item.Doctype.ToUpperInvariant()} • {targetDocNo} ({item.ActionStatus})";
         RecentPreviewOverlay.IsVisible = true;
-
-        RecentPreviewWebView.Source = new HtmlWebViewSource
-        {
-            Html = $"<html><body style='font-family:sans-serif;padding:24px;color:#555;'>Loading report for <b>{WebUtility.HtmlEncode(targetDocNo)}</b>...</body></html>"
-        };
-
-        ConfigureRecentPreviewWebViewZoom();
+        SetRecentReportLoading(true, $"Loading report for {targetDocNo}...");
 
         try
         {
-            string html = await Task.Run(
-                () => BuildRecentActivityReportHtmlAsync(item, cts.Token),
-                cts.Token).ConfigureAwait(true);
+            string html = await BuildRecentActivityReportHtmlAsync(item, cts.Token).ConfigureAwait(true);
 
             if (cts.IsCancellationRequested || !RecentPreviewOverlay.IsVisible)
+            {
+                SetRecentReportLoading(false);
                 return;
+            }
 
             RecentPreviewWebView.Source = new HtmlWebViewSource
             {
@@ -196,21 +268,26 @@ public partial class HomePage : ContentPage
             };
 
             ConfigureRecentPreviewWebViewZoom();
+            SetRecentReportLoading(false);
         }
         catch (OperationCanceledException)
         {
-            // Superseded by newer tap or close
+            SetRecentReportLoading(false);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[HomePage.OnRecentActivityDetailTapped] {ex}");
             if (!RecentPreviewOverlay.IsVisible)
+            {
+                SetRecentReportLoading(false);
                 return;
+            }
 
             RecentPreviewWebView.Source = new HtmlWebViewSource
             {
                 Html = $"<html><body style='font-family:sans-serif;padding:24px;color:#B91C1C;'>Unable to load report for <b>{WebUtility.HtmlEncode(targetDocNo)}</b>.</body></html>"
             };
+            SetRecentReportLoading(false);
         }
     }
 
@@ -261,6 +338,7 @@ public partial class HomePage : ContentPage
         }
 #endif
 
+        SetRecentReportLoading(false);
         RecentPreviewOverlay.IsVisible = false;
         RecentPreviewWebView.Source = null;
         _recentPreviewZoom = 1.0;
@@ -376,6 +454,89 @@ public partial class HomePage : ContentPage
         catch
         {
             RecentPreviewWebView.Scale = _recentPreviewZoom;
+        }
+    }
+
+    private void SetRecentReportLoading(bool isLoading, string? message = null)
+    {
+        if (!string.IsNullOrWhiteSpace(message))
+            RecentReportLoaderLabel.Text = message;
+
+        RecentReportLoaderOverlay.IsVisible = isLoading;
+        RecentReportLoader.IsRunning = isLoading;
+    }
+
+
+    public async Task OpenPendingFirebaseDetailAsync()
+    {
+        string docType = ApprovalNotificationState.PendingDetailDoctype?.Trim() ?? string.Empty;
+        string docNo = ApprovalNotificationState.PendingDetailDocNo?.Trim() ?? string.Empty;
+        string actionStatus = ApprovalNotificationState.PendingDetailActionStatus?.Trim() ?? "Pending";
+
+        ApprovalNotificationState.PendingDetailDoctype = null;
+        ApprovalNotificationState.PendingDetailDocNo = null;
+        ApprovalNotificationState.PendingDetailActionStatus = null;
+
+        if (string.IsNullOrWhiteSpace(docType) && string.IsNullOrWhiteSpace(docNo))
+            return;
+
+        var item = new RecentActivityItem
+        {
+            Doctype = docType,
+            DocNo = docNo,
+            Title = $"{docType.ToUpperInvariant()} {docNo}".Trim(),
+            ActionStatus = actionStatus
+        };
+
+        _recentReportCts?.Cancel();
+        _recentReportCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _recentReportCts = cts;
+
+        _recentPreviewZoom = 1.0;
+        RecentPreviewWebView.Scale = 1.0;
+        RecentPreviewWebView.Source = null;
+        RecentPreviewTitleLabel.Text = $"{item.Doctype.ToUpperInvariant()} • {docNo} ({item.ActionStatus})";
+        RecentPreviewOverlay.IsVisible = true;
+        SetRecentReportLoading(true, $"Loading report for {docNo}...");
+
+        try
+        {
+            string html = await BuildRecentActivityReportHtmlAsync(item, cts.Token).ConfigureAwait(true);
+
+            if (cts.IsCancellationRequested || !RecentPreviewOverlay.IsVisible)
+            {
+                SetRecentReportLoading(false);
+                return;
+            }
+
+            RecentPreviewWebView.Source = new HtmlWebViewSource
+            {
+                Html = html,
+                BaseUrl = "https://app.local/"
+            };
+
+            ConfigureRecentPreviewWebViewZoom();
+            SetRecentReportLoading(false);
+        }
+        catch (OperationCanceledException)
+        {
+            SetRecentReportLoading(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HomePage.OpenPendingFirebaseDetailAsync] {ex}");
+            if (!RecentPreviewOverlay.IsVisible)
+            {
+                SetRecentReportLoading(false);
+                return;
+            }
+
+            RecentPreviewWebView.Source = new HtmlWebViewSource
+            {
+                Html = $"<html><body style='font-family:sans-serif;padding:24px;color:#B91C1C;'>Unable to load report for <b>{WebUtility.HtmlEncode(docNo)}</b>.</body></html>"
+            };
+            SetRecentReportLoading(false);
         }
     }
 }

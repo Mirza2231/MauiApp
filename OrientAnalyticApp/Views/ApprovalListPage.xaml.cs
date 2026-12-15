@@ -52,9 +52,14 @@ public partial class ApprovalListPage : ContentPage
         ResetPreviewState();
         _viewModel.IsDocumentPreviewVisible = false;
 
-        if (_viewModel.SelectedItem is null)
+        if (_viewModel.SelectedItem is null && !_viewModel.HasPendingTargetDoc)
         {
             _viewModel.IsDetailsModalVisible = false;
+            ModalHost.IsVisible = false;
+        }
+        else if (_viewModel.IsDetailsModalVisible)
+        {
+            ShowDetailsModal();
         }
 
         if (ApprovalListViewModel.NeedsApprovalTabsRefresh)
@@ -63,6 +68,21 @@ public partial class ApprovalListPage : ContentPage
             await Task.Delay(300);
             await _viewModel.LoadDataAsync(forceRefresh: true);
         }
+    }
+
+    private void ShowDetailsModal()
+    {
+        Dispatcher.Dispatch(() =>
+        {
+            if (!_modalInflated)
+            {
+                ModalHost.ControlTemplate = (ControlTemplate)Resources["DetailsModalTemplate"];
+                _modalInflated = true;
+            }
+
+            ModalHost.IsVisible = true;
+            ModalHost.InvalidateMeasure();
+        });
     }
 
     private void ResetPreviewState()
@@ -89,12 +109,30 @@ public partial class ApprovalListPage : ContentPage
         {
             ResetPreviewState();
         }
-        else if (e.PropertyName == nameof(ApprovalListViewModel.IsDetailsModalVisible) &&
-            _viewModel.IsDetailsModalVisible &&
-            !_modalInflated)
+        else if (e.PropertyName == nameof(ApprovalListViewModel.IsDetailsModalVisible))
         {
-            ModalHost.ControlTemplate = (ControlTemplate)Resources["DetailsModalTemplate"];
-            _modalInflated = true;
+            if (_viewModel.IsDetailsModalVisible)
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (!_modalInflated)
+                    {
+                        ModalHost.ControlTemplate = (ControlTemplate)Resources["DetailsModalTemplate"];
+                        _modalInflated = true;
+                    }
+
+                    ModalHost.IsVisible = true;
+                    ModalHost.ZIndex = 20;
+                    ModalHost.InvalidateMeasure();
+                });
+            }
+            else
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    ModalHost.IsVisible = false;
+                });
+            }
         }
         else if (e.PropertyName == nameof(ApprovalListViewModel.IsDocumentPreviewVisible))
         {
@@ -259,10 +297,8 @@ public partial class ApprovalListPage : ContentPage
         {
             // Superseded by newer selection or preview closed
         }
-        catch (Exception ex)
+        catch
         {
-            System.Diagnostics.Debug.WriteLine($"[ApprovalListPage.LoadAndShowSelectedItemReportAsync] {ex}");
-
             if (!_viewModel.IsDocumentPreviewVisible)
                 return;
 
@@ -375,9 +411,8 @@ public partial class ApprovalListPage : ContentPage
             _activePrintWebView.LoadDataWithBaseURL("https://app.local/", html, "text/html", "UTF-8", null);
 #endif
         }
-        catch (Exception ex)
+        catch
         {
-            System.Diagnostics.Debug.WriteLine($"[ApprovalListPage.OnPrintDocumentClicked] {ex}");
             await DisplayAlert(
                 "Unable to Load Report",
                 FriendlyReportErrorMessage,

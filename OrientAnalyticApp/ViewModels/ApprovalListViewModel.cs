@@ -54,7 +54,6 @@ public partial class ApprovalListViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActionSubmitting;
 
-
     private bool _isNonPendingTab;
     public bool IsNonPendingTab
     {
@@ -111,6 +110,11 @@ public partial class ApprovalListViewModel : ObservableObject
     [ObservableProperty]
     private bool _isOpeningDetails;
 
+    public bool HasPendingTargetDoc =>
+        !string.IsNullOrWhiteSpace(_pendingTargetDocNo) ||
+        !string.IsNullOrWhiteSpace(DocNo) ||
+        !string.IsNullOrWhiteSpace(ApprovalNotificationState.PendingNavigationDocNo);
+
     public ObservableCollection<ApprovalWorkFlowItem> FilteredItems { get; } = new();
 
     public ApprovalListViewModel(ApiServices apiServices, ISessionService sessionService)
@@ -126,7 +130,7 @@ public partial class ApprovalListViewModel : ObservableObject
 
         _pendingTargetDocNo = value.Trim();
 
-        if (!string.IsNullOrWhiteSpace(Doctype) && !IsLoading && _allDoctypeItems.Count > 0)
+        if (!string.IsNullOrWhiteSpace(Doctype))
         {
             _ = TryOpenPendingTargetDocAsync();
         }
@@ -161,6 +165,18 @@ public partial class ApprovalListViewModel : ObservableObject
         OnPropertyChanged(nameof(CanShowApproveButton));
         OnPropertyChanged(nameof(CanShowRejectButton));
         EmptyMessage = "No data found";
+
+        string incomingDocNo = !string.IsNullOrWhiteSpace(_pendingTargetDocNo)
+            ? _pendingTargetDocNo
+            : (!string.IsNullOrWhiteSpace(DocNo)
+                ? DocNo
+                : (ApprovalNotificationState.PendingNavigationDocNo ?? string.Empty));
+
+        if (!string.IsNullOrWhiteSpace(incomingDocNo))
+        {
+            _pendingTargetDocNo = incomingDocNo.Trim();
+            ApprovalNotificationState.PendingNavigationDocNo = null;
+        }
 
         bool hasTargetDoc = !string.IsNullOrWhiteSpace(_pendingTargetDocNo);
         _ = LoadDataAndOpenTargetAsync(forceRefresh: hasTargetDoc);
@@ -232,13 +248,29 @@ public partial class ApprovalListViewModel : ObservableObject
             ? _pendingTargetDocNo.Trim()
             : (DocNo?.Trim() ?? string.Empty);
 
-        if (string.IsNullOrWhiteSpace(target) || IsLoading)
+        if (string.IsNullOrWhiteSpace(target))
             return;
 
-        var match = _allDoctypeItems.FirstOrDefault(x =>
-            string.Equals(x.DocNo?.Trim(), target, StringComparison.OrdinalIgnoreCase))
-            ?? FilteredItems.FirstOrDefault(x =>
-                string.Equals(x.DocNo?.Trim(), target, StringComparison.OrdinalIgnoreCase));
+        int guard = 0;
+        while ((IsLoading || _isFetchInProgress) && guard++ < 80)
+        {
+            await Task.Delay(50);
+        }
+
+        var match = FindDocByNo(target);
+
+        if (match is null)
+        {
+            await LoadDataAsync(forceRefresh: true);
+
+            int retryGuard = 0;
+            while ((IsLoading || _isFetchInProgress) && retryGuard++ < 80)
+            {
+                await Task.Delay(50);
+            }
+
+            match = FindDocByNo(target);
+        }
 
         if (match is null)
             return;
@@ -247,6 +279,21 @@ public partial class ApprovalListViewModel : ObservableObject
         DocNo = string.Empty;
 
         await OpenDetailsAsync(match);
+    }
+
+    private ApprovalWorkFlowItem? FindDocByNo(string targetDocNo)
+    {
+        string cleanTarget = targetDocNo.Trim();
+
+        bool Matches(ApprovalWorkFlowItem x) =>
+            string.Equals(x.DocNo?.Trim(), cleanTarget, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(x.DisplayDocIdentifier?.Trim(), cleanTarget, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(x.Token?.Trim(), cleanTarget, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(x.RequestId?.ToString(), cleanTarget, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(x.Id?.ToString(), cleanTarget, StringComparison.OrdinalIgnoreCase);
+
+        return _allDoctypeItems.FirstOrDefault(Matches)
+               ?? FilteredItems.FirstOrDefault(Matches);
     }
 
     partial void OnSearchTextChanged(string value)
@@ -439,8 +486,6 @@ public partial class ApprovalListViewModel : ObservableObject
         catch (Exception ex)
         {
             string rootReason = ex.InnerException?.Message ?? ex.Message;
-            System.Diagnostics.Debug.WriteLine($"[ApprovalListViewModel.SubmitApprovalDecisionAsync] {ex}");
-            Console.WriteLine($"[ApprovalListViewModel.SubmitApprovalDecisionAsync] {ex}");
 
             await Shell.Current.DisplayAlert(
                 "Update Error",
@@ -526,12 +571,10 @@ public partial class ApprovalListViewModel : ObservableObject
                 {
                     return;
                 }
-                catch (Exception ex)
+                catch
                 {
                     if (!IsRequestCurrent(generation, ct, fetchNonPending, targetDoctype))
                         return;
-
-                    System.Diagnostics.Debug.WriteLine($"[ApprovalListViewModel.LoadDataAsync] {ex}");
 
                     _allDoctypeItems.Clear();
                     _currentMatchedItems.Clear();

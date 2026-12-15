@@ -91,20 +91,45 @@ public partial class HomeViewModel : ObservableObject
         set => SetProperty(ref _lastRefreshStamp, value);
     }
 
+    //public int TotalActionsCount =>
+    //    Math.Max(0, PendingCount) + Math.Max(0, ApprovedCount) + Math.Max(0, RejectedCount);
+
+    //public string ApprovedPercentText => TotalActionsCount == 0
+    //    ? "0%"
+    //    : $"{Math.Round((ApprovedCount / (double)TotalActionsCount) * 100)}%";
+
+    //public string PendingPercentText => TotalActionsCount == 0
+    //    ? "0%"
+    //    : $"{Math.Round((PendingCount / (double)TotalActionsCount) * 100)}%";
+
+    //public string RejectedPercentText => TotalActionsCount == 0
+    //    ? "0%"
+    //    : $"{Math.Round((RejectedCount / (double)TotalActionsCount) * 100)}%";
+
     public int TotalActionsCount =>
-        Math.Max(0, PendingCount) + Math.Max(0, ApprovedCount) + Math.Max(0, RejectedCount);
+    Math.Max(0, PendingCount) + Math.Max(0, ApprovedCount) + Math.Max(0, RejectedCount);
 
-    public string ApprovedPercentText => TotalActionsCount == 0
-        ? "0%"
-        : $"{Math.Round((ApprovedCount / (double)TotalActionsCount) * 100)}%";
+    public string ApprovedPercentText => FormatPercent(ApprovedCount, TotalActionsCount);
 
-    public string PendingPercentText => TotalActionsCount == 0
-        ? "0%"
-        : $"{Math.Round((PendingCount / (double)TotalActionsCount) * 100)}%";
+    public string PendingPercentText => FormatPercent(PendingCount, TotalActionsCount);
 
-    public string RejectedPercentText => TotalActionsCount == 0
-        ? "0%"
-        : $"{Math.Round((RejectedCount / (double)TotalActionsCount) * 100)}%";
+    public string RejectedPercentText => FormatPercent(RejectedCount, TotalActionsCount);
+
+    private static string FormatPercent(int count, int total)
+    {
+        if (total <= 0 || count <= 0)
+            return "0%";
+
+        double pct = (count / (double)total) * 100.0;
+
+        if (pct < 0.01)
+            return "<0.01%";
+
+        if (pct < 1.0)
+            return $"{pct:0.##}%";
+
+        return $"{Math.Round(pct)}%";
+    }
 
     public ObservableCollection<DashboardTile> Tiles { get; } = new();
     public ObservableCollection<RecentActivityItem> RecentActivities { get; } = new();

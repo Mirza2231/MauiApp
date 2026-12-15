@@ -65,4 +65,9 @@ public static class ApprovalNotificationState
 
     public static string? PendingNavigationDoctype { get; set; }
     public static string? PendingNavigationDocNo { get; set; }
+
+    public static string? PendingDetailDoctype { get; set; }
+    public static string? PendingDetailDocNo { get; set; }
+    public static string? PendingDetailActionStatus { get; set; }
+
 }

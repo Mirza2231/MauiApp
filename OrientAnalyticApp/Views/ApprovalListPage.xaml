@@ -897,7 +897,11 @@
 
         <!-- LAZY DETAILS MODAL HOST -->
         <ContentView x:Name="ModalHost"
-                     IsVisible="{Binding IsDetailsModalVisible}" />
+                     IsVisible="{Binding IsDetailsModalVisible}"
+                     HorizontalOptions="Fill"
+             VerticalOptions="Fill"
+             InputTransparent="False"
+             ZIndex="20" />
 
         <ContentView x:Name="DocumentHost"
                      IsVisible="{Binding IsDocumentPreviewVisible}"

@@ -454,33 +454,13 @@ public partial class HomeViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task OpenRecentActivityAsync(RecentActivityItem? item)
+    private Task OpenRecentActivityAsync(RecentActivityItem? item)
     {
-        if (item is null || IsNavigating)
-            return;
-
-        string routeDoctype = NormalizeDoctypeForRoute(item.Doctype);
-        string targetDocNo = item.DocNo?.Trim() ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(routeDoctype))
-            return;
-
-        try
-        {
-            IsNavigating = true;
-            await Task.Yield();
-
-            string route = string.IsNullOrWhiteSpace(targetDocNo) || targetDocNo.Equals("N/A", StringComparison.OrdinalIgnoreCase)
-                ? $"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(routeDoctype)}"
-                : $"{nameof(ApprovalListPage)}?doctype={Uri.EscapeDataString(routeDoctype)}&docno={Uri.EscapeDataString(targetDocNo)}";
-
-            await Shell.Current.GoToAsync(route);
-        }
-        finally
-        {
-            IsNavigating = false;
-        }
+        // Intentionally disabled: tapping a recent activity row should not navigate.
+        // Keep separate Detail/Action buttons wired to their own commands.
+        return Task.CompletedTask;
     }
+
 
     [RelayCommand]
     private async Task OpenModuleAsync(string? moduleKey)

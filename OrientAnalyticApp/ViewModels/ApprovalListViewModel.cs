@@ -54,6 +54,60 @@ public partial class ApprovalListViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActionSubmitting;
 
+    private bool _isRopSelected;
+    public bool IsRopSelected
+    {
+        get => _isRopSelected;
+        set
+        {
+            if (SetProperty(ref _isRopSelected, value))
+                NotifyActionVisibility();
+        }
+    }
+
+    private bool _hasRopReport = true;
+    public bool HasRopReport
+    {
+        get => _hasRopReport;
+        set
+        {
+            if (SetProperty(ref _hasRopReport, value))
+                NotifyActionVisibility();
+        }
+    }
+
+    public int CurrentSequence => SelectedItem?.Sequence ?? 0;
+
+    public bool IsReportConditionMet => !IsRopSelected || HasRopReport;
+
+    public bool CanShowRejectAction
+    {
+        get
+        {
+            if (SelectedItem is null || !SelectedItem.IsPending)
+                return false;
+
+            if (!IsRopSelected)
+                return true;
+
+            return HasRopReport && CurrentSequence == 1;
+        }
+    }
+
+    public bool CanShowApproveAction
+    {
+        get
+        {
+            if (SelectedItem is null || !SelectedItem.IsPending)
+                return false;
+
+            if (!IsRopSelected)
+                return true;
+
+            return HasRopReport && CurrentSequence >= 2;
+        }
+    }
+
     private bool _isNonPendingTab;
     public bool IsNonPendingTab
     {
@@ -63,6 +117,7 @@ public partial class ApprovalListViewModel : ObservableObject
             if (SetProperty(ref _isNonPendingTab, value))
             {
                 OnPropertyChanged(nameof(IsPendingTab));
+                NotifyActionVisibility();
             }
         }
     }
@@ -123,6 +178,23 @@ public partial class ApprovalListViewModel : ObservableObject
         _sessionService = sessionService;
     }
 
+    public void SetRopReportState(bool isRop, bool hasReport)
+    {
+        IsRopSelected = isRop;
+        HasRopReport = !isRop || hasReport;
+        NotifyActionVisibility();
+    }
+
+    private void NotifyActionVisibility()
+    {
+        OnPropertyChanged(nameof(CurrentSequence));
+        OnPropertyChanged(nameof(IsReportConditionMet));
+        OnPropertyChanged(nameof(CanShowRejectAction));
+        OnPropertyChanged(nameof(CanShowApproveAction));
+        OnPropertyChanged(nameof(CanShowApproveButton));
+        OnPropertyChanged(nameof(CanShowRejectButton));
+    }
+
     partial void OnDocNoChanged(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -162,8 +234,7 @@ public partial class ApprovalListViewModel : ObservableObject
         IsNonPendingTab = false;
         SelectedStatusFilter = "All";
         UpdateLabelsForTab();
-        OnPropertyChanged(nameof(CanShowApproveButton));
-        OnPropertyChanged(nameof(CanShowRejectButton));
+        NotifyActionVisibility();
         EmptyMessage = "No data found";
 
         string incomingDocNo = !string.IsNullOrWhiteSpace(_pendingTargetDocNo)
@@ -734,16 +805,20 @@ public partial class ApprovalListViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenAccessFolderAsync()
     {
-        if (SelectedItem is null || !SelectedItem.HasAccessFolder)
+        if (SelectedItem is null)
             return;
 
         var rawUrl = SelectedItem.AccessFolder?.Trim();
 
-        if (string.IsNullOrWhiteSpace(rawUrl) ||
+        if (!SelectedItem.HasAccessFolder ||
+            string.IsNullOrWhiteSpace(rawUrl) ||
             !Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            await Shell.Current.DisplayAlert("Invalid Link", "The access folder link is invalid.", "OK");
+            await Shell.Current.DisplayAlert(
+                "No Document",
+                "Supporting document link is not available for this request.",
+                "OK");
             return;
         }
 
@@ -778,15 +853,14 @@ public partial class ApprovalListViewModel : ObservableObject
         }
     }
 
-    public bool CanShowApproveButton =>
-        !IsRopContext || (SelectedItem?.Sequence.HasValue == true && SelectedItem.Sequence.Value != 1);
+    public bool CanShowApproveButton => CanShowApproveAction;
 
-    public bool CanShowRejectButton =>
-        !IsRopContext || SelectedItem?.Sequence == 1;
+    public bool CanShowRejectButton => CanShowRejectAction;
 
     partial void OnSelectedItemChanged(ApprovalWorkFlowItem? value)
     {
-        OnPropertyChanged(nameof(CanShowApproveButton));
-        OnPropertyChanged(nameof(CanShowRejectButton));
+        IsRopSelected = IsRopContext;
+        HasRopReport = true;
+        NotifyActionVisibility();
     }
 }

@@ -304,6 +304,15 @@ public partial class ApprovalListPage : ContentPage
 
             _viewModel.IsDocumentPreviewVisible = false;
 
+            string failedDocType = _viewModel.SelectedItem?.Doctype?.Trim() ?? string.Empty;
+            bool failedIsRop = string.Equals(failedDocType, "ROP", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(failedDocType, "RELEASEOFPAYMENT", StringComparison.OrdinalIgnoreCase);
+
+            if (failedIsRop)
+            {
+                _viewModel.SetRopReportState(isRop: true, hasReport: false);
+            }
+
             bool reload = await DisplayAlert(
                 "Unable to Load Report",
                 FriendlyReportErrorMessage,
@@ -342,22 +351,36 @@ public partial class ApprovalListPage : ContentPage
         if (isRop && _ropReportService is not null)
         {
             var report = await _ropReportService.LoadRopReportAsync(item.DocNo, ct);
+            bool hasReport = report is not null && report.Rows is { Count: > 0 };
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                _viewModel.SetRopReportState(isRop: true, hasReport: hasReport));
             html = report?.HtmlPreview ?? string.Empty;
         }
         else if (isPo && _poReportService is not null)
         {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                _viewModel.SetRopReportState(isRop: false, hasReport: true));
             var report = await _poReportService.LoadPoReportAsync(item.DocNo, ct);
             html = report?.HtmlPreview ?? string.Empty;
         }
         else if (isPr && _prReportService is not null)
         {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                _viewModel.SetRopReportState(isRop: false, hasReport: true));
             var report = await _prReportService.LoadPrReportAsync(item.DocNo, ct);
             html = report?.HtmlPreview ?? string.Empty;
         }
         else if (isTravel && _travelReportService is not null)
         {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                _viewModel.SetRopReportState(isRop: false, hasReport: true));
             var report = await _travelReportService.LoadTravelReportAsync(item.DocNo, ct);
             html = report?.HtmlPreview ?? string.Empty;
+        }
+        else
+        {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                _viewModel.SetRopReportState(isRop: isRop, hasReport: !isRop));
         }
 
         if (!string.IsNullOrWhiteSpace(html))

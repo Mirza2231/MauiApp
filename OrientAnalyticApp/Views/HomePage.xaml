@@ -708,8 +708,8 @@
       ZIndex="25">
                     <Border VerticalOptions="Center"
             HorizontalOptions="Fill"
-            MaximumWidthRequest="520"
-            MaximumHeightRequest="650"
+        MaximumWidthRequest="520"
+        HeightRequest="650"
             BackgroundColor="#FFFFFF"
             StrokeThickness="0"
             StrokeShape="RoundRectangle 22"
